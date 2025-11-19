@@ -1,3 +1,5 @@
+use std::process::Command;
+
 use crate::solver::solve;
 use anyhow::Context;
 use rayon::iter::{IntoParallelIterator, ParallelIterator as _};
@@ -16,6 +18,7 @@ mod util;
 
 fn main() -> anyhow::Result<()> {
     const PATH: &str = "data/submission.csv";
+    const TEMP_PATH: &str = "data/submission_temp.csv";
 
     loop {
         let mut loaded_trees = io::load(PATH).context("Failed to load trees")?;
@@ -26,7 +29,7 @@ fn main() -> anyhow::Result<()> {
             .map(|id| {
                 solve(
                     id,
-                    std::time::Duration::from_secs(id as u64),
+                    std::time::Duration::from_secs(1),
                     loaded_trees.get(id - 1).cloned(),
                     false,
                 )
@@ -42,6 +45,17 @@ fn main() -> anyhow::Result<()> {
 
         println!("Final score: {}", solver::calc_score_all(&loaded_trees));
 
-        io::save(PATH, &loaded_trees).context("Failed to save trees")?;
+        io::save(TEMP_PATH, &loaded_trees).context("Failed to save trees")?;
+
+        let status = Command::new("uv")
+            .args(&["run", "py/metric.py", "-f", TEMP_PATH])
+            .status()?;
+
+        if status.success() {
+            std::fs::rename(TEMP_PATH, PATH).context("Failed to rename temp file")?;
+        } else {
+            std::fs::remove_file(TEMP_PATH).context("Failed to remove temp file")?;
+            println!("Overlapping detected, not updating the submission file.");
+        }
     }
 }

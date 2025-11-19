@@ -70,8 +70,8 @@ neighbors! {
     State,
     [
         MoveSingle => 1.0,
-        ShiftAll => 0.01,
-        RotateAll => 0.01,
+        ShiftAll => 0.0,
+        RotateAll => 0.0,
     ]
 }
 
