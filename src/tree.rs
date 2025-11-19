@@ -5,7 +5,13 @@ pub const EPS: f64 = 1e-9;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tree {
     points: [Vec2; Self::POINT_COUNT],
+    center: Vec2,
+    rotation: f64,
     circumcenter: Vec2,
+    min_x: f64,
+    max_x: f64,
+    min_y: f64,
+    max_y: f64,
 }
 
 impl Tree {
@@ -30,9 +36,9 @@ impl Tree {
     const ORIGINAL_CIRCUMCENTER: Vec2 = Vec2::new(0.0, 0.2971875);
     const CIRCUMRADIUS: f64 = 0.5028125 + EPS;
 
-    pub fn new(center: Vec2, rot: f64) -> Self {
-        let sin = rot.sin();
-        let cos = rot.cos();
+    pub fn new(center: Vec2, rotation: f64) -> Self {
+        let sin = rotation.sin();
+        let cos = rotation.cos();
 
         let points = Self::ORIGINAL_POINTS.map(|p| {
             let rotated = Vec2::new(p.x * cos - p.y * sin, p.x * sin + p.y * cos);
@@ -43,11 +49,53 @@ impl Tree {
             Self::ORIGINAL_CIRCUMCENTER.x * cos - Self::ORIGINAL_CIRCUMCENTER.y * sin,
             Self::ORIGINAL_CIRCUMCENTER.x * sin + Self::ORIGINAL_CIRCUMCENTER.y * cos,
         ) + center;
+        let min_x = points.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
+        let max_x = points.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
+        let min_y = points.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
+        let max_y = points.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
 
         Self {
             points,
+            center,
+            rotation,
             circumcenter,
+            min_x,
+            max_x,
+            min_y,
+            max_y,
         }
+    }
+
+    pub fn center(&self) -> Vec2 {
+        self.center
+    }
+
+    pub fn rotation(&self) -> f64 {
+        self.rotation
+    }
+
+    pub fn circumcenter(&self) -> Vec2 {
+        self.circumcenter
+    }
+
+    pub fn points(&self) -> &[Vec2; Self::POINT_COUNT] {
+        &self.points
+    }
+
+    pub fn min_x(&self) -> f64 {
+        self.min_x
+    }
+
+    pub fn max_x(&self) -> f64 {
+        self.max_x
+    }
+
+    pub fn min_y(&self) -> f64 {
+        self.min_y
+    }
+
+    pub fn max_y(&self) -> f64 {
+        self.max_y
     }
 
     pub fn collides(&self, other: &Self) -> bool {
@@ -75,9 +123,5 @@ impl Tree {
         }
 
         false
-    }
-
-    pub fn circumcenter(&self) -> Vec2 {
-        self.circumcenter
     }
 }
