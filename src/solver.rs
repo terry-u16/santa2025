@@ -14,35 +14,28 @@ use crate::{
     util::ChangeMinMax,
 };
 
-pub fn solve(id: usize) -> Vec<Tree> {
+pub fn solve(id: usize, duration: Duration) -> Vec<Tree> {
     assert!(1 <= id && id <= 200);
 
-    let env = Env::new(id);
+    let start_temp = 1e-1;
+    let end_temp = 1e-4;
+    let env = Env::new(id, start_temp, end_temp);
     let mut rng = Pcg64Dxsm::from_os_rng();
     let state = State::generate(&env, &mut rng);
 
     let (state, stats) = annealing::run_annealing::<Neighbors, SimdSelector, 16>(
         &env,
         state,
-        1e-1,
-        1e-5,
-        Duration::from_secs(10),
+        env.start_temp,
+        env.end_temp,
+        duration,
         42,
     );
-    println!("{}", stats);
 
-    for (i, tree) in state.trees.iter().enumerate() {
-        println!(
-            "{:0>3}_{},s{},s{},s{}",
-            id,
-            i,
-            tree.center().x,
-            tree.center().y,
-            tree.rotation() * 180.0 / PI
-        );
-    }
+    eprintln!("=== id: {} ===", id);
+    eprintln!("{}", stats);
 
-    todo!();
+    state.trees
 }
 
 neighbors! {
@@ -57,11 +50,17 @@ neighbors! {
 #[derive(Debug, Clone)]
 struct Env {
     n: usize,
+    start_temp: f64,
+    end_temp: f64,
 }
 
 impl Env {
-    fn new(n: usize) -> Self {
-        Self { n }
+    fn new(n: usize, start_temp: f64, end_temp: f64) -> Self {
+        Self {
+            n,
+            start_temp,
+            end_temp,
+        }
     }
 }
 
@@ -77,7 +76,7 @@ impl State {
         for _ in 0..env.n {
             loop {
                 let center =
-                    Vec2::new(rng.random_range(-80.0..80.0), rng.random_range(-80.0..80.0));
+                    Vec2::new(rng.random_range(-10.0..10.0), rng.random_range(-10.0..10.0));
                 let rotation = rng.random_range(-PI..PI);
                 let tree = Tree::new(center, rotation);
 
@@ -109,8 +108,8 @@ impl annealing::State for State {
             max_x.change_max(tree.max_x());
             min_y.change_min(tree.min_y());
             max_y.change_max(tree.max_y());
-            far_penalty += (tree.center().x.abs() - 80.0).max(0.0);
-            far_penalty += (tree.center().y.abs() - 80.0).max(0.0);
+            far_penalty += (tree.center().x.abs() - 10.0).max(0.0);
+            far_penalty += (tree.center().y.abs() - 10.0).max(0.0);
         }
 
         let lx = max_x - min_x;
@@ -136,10 +135,11 @@ impl annealing::Neighbor for MoveSingle {
         env: &Self::Env,
         state: &Self::State,
         rng: &mut annealing::AnnealingRng,
-        _progress: f64,
+        progress: f64,
     ) -> Option<Self> {
-        let xy_dist = Normal::new(0.0, 0.1).unwrap();
-        let theta_dist = Normal::new(0.0, PI * 0.05).unwrap();
+        let scale = env.start_temp.powf(1.0 - progress) * env.end_temp.powf(progress);
+        let xy_dist = Normal::new(0.0, scale).unwrap();
+        let theta_dist = Normal::new(0.0, PI * scale).unwrap();
 
         let dx = xy_dist.sample(rng);
         let dy = xy_dist.sample(rng);
