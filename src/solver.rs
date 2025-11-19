@@ -14,14 +14,16 @@ use crate::{
     util::ChangeMinMax,
 };
 
-pub fn solve(id: usize, duration: Duration) -> Vec<Tree> {
+pub fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: bool) -> Vec<Tree> {
     assert!(1 <= id && id <= 200);
 
-    let start_temp = 1e0;
+    let start_temp = 1e-1;
     let end_temp = 1e-4;
     let env = Env::new(id, start_temp, end_temp);
     let mut rng = Pcg64Dxsm::from_os_rng();
-    let state = State::generate(&env, &mut rng);
+    let state = trees
+        .map(|trees| State { trees })
+        .unwrap_or_else(|| State::generate(&env, &mut rng));
 
     let (state, stats) = annealing::run_annealing::<Neighbors, SimdSelector, 16>(
         &env,
@@ -32,10 +34,34 @@ pub fn solve(id: usize, duration: Duration) -> Vec<Tree> {
         rng.random(),
     );
 
-    eprintln!("=== id: {} ===", id);
-    eprintln!("{}", stats);
+    if verbose {
+        eprintln!("=== id: {} ===", id);
+        eprintln!("{}", stats);
+    } else {
+        eprintln!(
+            "id: {:0>3} | {:.5} -> {:.5}",
+            id,
+            -stats.initial_score(),
+            -stats.best_score()
+        );
+    }
 
     state.trees
+}
+
+pub fn calc_score_all(trees: &[Vec<Tree>]) -> f64 {
+    let mut total_score = 0.0;
+
+    for trees in trees.iter() {
+        let env = Env::new(trees.len(), 1e0, 1e-4);
+        let state = State {
+            trees: trees.clone(),
+        };
+        let score = state.calc_score(&env);
+        total_score += score;
+    }
+
+    total_score
 }
 
 neighbors! {
@@ -44,6 +70,7 @@ neighbors! {
     State,
     [
         MoveSingle => 1.0,
+        ShiftAll => 0.01,
         RotateAll => 0.01,
     ]
 }
@@ -62,6 +89,11 @@ impl Env {
             start_temp,
             end_temp,
         }
+    }
+
+    fn scale(&self, _progress: f64) -> f64 {
+        //self.start_temp.powf(1.0 - progress) * self.end_temp.powf(progress)
+        0.1
     }
 }
 
@@ -90,6 +122,26 @@ impl State {
 
         Self { trees }
     }
+
+    fn calc_score(&self, env: &Env) -> f64 {
+        let mut min_x = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
+
+        for tree in self.trees.iter() {
+            min_x.change_min(tree.min_x());
+            max_x.change_max(tree.max_x());
+            min_y.change_min(tree.min_y());
+            max_y.change_max(tree.max_y());
+        }
+
+        let lx = max_x - min_x;
+        let ly = max_y - min_y;
+        let l = lx.max(ly);
+        let score = l * l / env.n as f64;
+        score
+    }
 }
 
 impl annealing::State for State {
@@ -97,26 +149,15 @@ impl annealing::State for State {
     type Score = SingleScore;
 
     fn score(&self, env: &Self::Env) -> Self::Score {
-        let mut min_x = f64::INFINITY;
-        let mut max_x = f64::NEG_INFINITY;
-        let mut min_y = f64::INFINITY;
-        let mut max_y = f64::NEG_INFINITY;
-
+        let mut score = self.calc_score(env);
         let mut far_penalty = 0.0;
 
         for tree in self.trees.iter() {
-            min_x.change_min(tree.min_x());
-            max_x.change_max(tree.max_x());
-            min_y.change_min(tree.min_y());
-            max_y.change_max(tree.max_y());
             far_penalty += (tree.center().x.abs() - 10.0).max(0.0);
             far_penalty += (tree.center().y.abs() - 10.0).max(0.0);
         }
 
-        let lx = max_x - min_x;
-        let ly = max_y - min_y;
-        let l = lx.max(ly);
-        let score = (l * l + far_penalty) / env.n as f64;
+        score += far_penalty / env.n as f64;
         SingleScore(-score)
     }
 }
@@ -138,7 +179,7 @@ impl annealing::Neighbor for MoveSingle {
         rng: &mut annealing::AnnealingRng,
         progress: f64,
     ) -> Option<Self> {
-        let scale = env.start_temp.powf(1.0 - progress) * env.end_temp.powf(progress);
+        let scale = env.scale(progress);
         let xy_dist = Normal::new(0.0, scale).unwrap();
         let theta_dist = Normal::new(0.0, PI * scale).unwrap();
 
@@ -187,6 +228,48 @@ impl annealing::Neighbor for MoveSingle {
     }
 }
 
+struct ShiftAll {
+    state: State,
+}
+
+impl annealing::Neighbor for ShiftAll {
+    type Env = Env;
+    type State = State;
+
+    fn generate(
+        env: &Self::Env,
+        state: &Self::State,
+        rng: &mut annealing::AnnealingRng,
+        progress: f64,
+    ) -> Option<Self> {
+        let mut new_state = state.clone();
+        let scale = env.scale(progress);
+        let xy_dist = Normal::new(0.0, scale).unwrap();
+
+        let dx = xy_dist.sample(rng);
+        let dy = xy_dist.sample(rng);
+
+        for tree in new_state.trees.iter_mut() {
+            let center = Vec2::new(tree.center().x + dx, tree.center().y + dy);
+            *tree = Tree::new(center, tree.rotation());
+        }
+
+        Some(Self { state: new_state })
+    }
+
+    fn preprocess(&mut self, _env: &Self::Env, state: &mut Self::State) {
+        std::mem::swap(state, &mut self.state);
+    }
+
+    fn postprocess(self, _env: &Self::Env, _state: &mut Self::State) {
+        // do nothing
+    }
+
+    fn rollback(self, _env: &Self::Env, state: &mut Self::State) {
+        *state = self.state;
+    }
+}
+
 struct RotateAll {
     state: State,
 }
@@ -203,7 +286,7 @@ impl annealing::Neighbor for RotateAll {
         progress: f64,
     ) -> Option<Self> {
         let mut new_state = state.clone();
-        let scale = env.start_temp.powf(1.0 - progress) * env.end_temp.powf(progress);
+        let scale = env.scale(progress);
         let theta_dist = Normal::new(0.0, PI * scale).unwrap();
 
         let dtheta = theta_dist.sample(rng);

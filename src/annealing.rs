@@ -330,6 +330,14 @@ impl AnnealingStatistics {
         self.accepted_count += 1;
         self.accepted[neighbor_index] += 1;
     }
+
+    pub fn initial_score(&self) -> f64 {
+        self.init_score
+    }
+
+    pub fn best_score(&self) -> f64 {
+        self.final_score
+    }
 }
 
 impl Display for AnnealingStatistics {

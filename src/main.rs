@@ -1,13 +1,12 @@
-use std::f64::consts::PI;
-
-use rayon::iter::{IntoParallelIterator, ParallelIterator as _};
-
 use crate::solver::solve;
+use anyhow::Context;
+use rayon::iter::{IntoParallelIterator, ParallelIterator as _};
 
 #[allow(dead_code)]
 mod annealing;
 #[allow(dead_code)]
 mod geo2d;
+mod io;
 #[allow(dead_code)]
 mod random;
 mod solver;
@@ -15,28 +14,34 @@ mod tree;
 #[allow(dead_code)]
 mod util;
 
-fn main() {
-    let mut result = (1..=200)
-        .into_par_iter()
-        .map(|id| solve(id, std::time::Duration::from_secs(10)))
-        .collect::<Vec<_>>();
+fn main() -> anyhow::Result<()> {
+    const PATH: &str = "data/submission.csv";
 
-    result.sort_unstable_by_key(|result| result.len());
+    loop {
+        let mut loaded_trees = io::load(PATH).context("Failed to load trees")?;
+        println!("Initial score: {}", solver::calc_score_all(&loaded_trees));
 
-    println!("id,x,y,deg");
+        let mut result = (1..=200)
+            .into_par_iter()
+            .map(|id| {
+                solve(
+                    id,
+                    std::time::Duration::from_secs(id as u64),
+                    loaded_trees.get(id - 1).cloned(),
+                    false,
+                )
+            })
+            .collect::<Vec<_>>();
 
-    for trees in result.iter() {
-        let id = trees.len();
+        result.sort_unstable_by_key(|result| result.len());
 
-        for (i, tree) in trees.iter().enumerate() {
-            println!(
-                "{:0>3}_{},s{},s{},s{}",
-                id,
-                i,
-                tree.center().x,
-                tree.center().y,
-                tree.rotation() * 180.0 / PI
-            );
+        for trees in result.iter() {
+            let id = trees.len();
+            loaded_trees[id - 1] = trees.clone();
         }
+
+        println!("Final score: {}", solver::calc_score_all(&loaded_trees));
+
+        io::save(PATH, &loaded_trees).context("Failed to save trees")?;
     }
 }
