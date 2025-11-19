@@ -201,4 +201,7 @@ if __name__ == "__main__":
 
     df_submission = pd.read_csv(submission_path)
     trees, side = initialize_trees(df_submission, id)
+    score = side * side / id
+    print(f"Side for {id} trees: {side:.6f}")
+    print(f"Score for {id} trees: {score:.6f}")
     plot_results(side, trees, id)
