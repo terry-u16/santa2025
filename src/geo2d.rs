@@ -195,33 +195,16 @@ impl Segment {
         Self { p0, p1 }
     }
 
-    pub fn intersects(&self, other: &Self) -> bool {
-        let p0: Coord<f64> = self.p0.into();
-        let p1: Coord<f64> = self.p1.into();
-        let q0: Coord<f64> = other.p0.into();
-        let q1: Coord<f64> = other.p1.into();
+    /// 線分同士が交差しているかどうかを判定する
+    pub fn intersects(&self, other: &Segment) -> bool {
+        let ab = self.p1 - self.p0;
+        let ac = other.p0 - self.p0;
+        let ad = other.p1 - self.p0;
+        let ca = self.p0 - other.p0;
+        let cb = self.p1 - other.p0;
+        let cd = other.p1 - other.p0;
 
-        let o0 = robust::orient2d(p0, p1, q0);
-        let o1 = robust::orient2d(p0, p1, q1);
-        let o2 = robust::orient2d(q0, q1, p0);
-        let o3 = robust::orient2d(q0, q1, p1);
-
-        fn sign(v: f64) -> i8 {
-            if v > 0.0 {
-                1
-            } else if v < 0.0 {
-                -1
-            } else {
-                0
-            }
-        }
-
-        let s0 = sign(o0);
-        let s1 = sign(o1);
-        let s2 = sign(o2);
-        let s3 = sign(o3);
-
-        // 線分同士の接触は稀なので考慮しない
-        s0 * s1 < 0 && s2 * s3 < 0
+        ab.cross(&ac).signum() * ab.cross(&ad).signum() <= 0.0
+            && cd.cross(&ca).signum() * cd.cross(&cb).signum() <= 0.0
     }
 }
