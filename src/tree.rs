@@ -5,6 +5,8 @@ pub const EPS: f64 = 1e-9;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tree {
     points: [Vec2; Self::POINT_COUNT],
+    /// 枝狩り用
+    rough_points: [Vec2; Self::ROUGH_POINT_COUNT],
     center: Vec2,
     rotation: f64,
     circumcenter: Vec2,
@@ -16,6 +18,7 @@ pub struct Tree {
 
 impl Tree {
     const POINT_COUNT: usize = 15;
+    const ROUGH_POINT_COUNT: usize = 3;
     const ORIGINAL_POINTS: [Vec2; Self::POINT_COUNT] = [
         Vec2::new(0.0, 0.8),
         Vec2::new(0.125, 0.5),
@@ -33,6 +36,11 @@ impl Tree {
         Vec2::new(-0.0625, 0.5),
         Vec2::new(-0.125, 0.5),
     ];
+    const ORIGINAL_ROUGH_POINTS: [Vec2; Self::ROUGH_POINT_COUNT] = [
+        Vec2::new(0.0, 0.8),
+        Vec2::new(0.4375, -0.2),
+        Vec2::new(-0.4375, -0.2),
+    ];
     const ORIGINAL_CIRCUMCENTER: Vec2 = Vec2::new(0.0, 0.2971875);
     const CIRCUMRADIUS: f64 = 0.5028125 + EPS;
 
@@ -41,6 +49,10 @@ impl Tree {
         let cos = rotation.cos();
 
         let points = Self::ORIGINAL_POINTS.map(|p| {
+            let rotated = Vec2::new(p.x * cos - p.y * sin, p.x * sin + p.y * cos);
+            rotated + center
+        });
+        let rough_points = Self::ORIGINAL_ROUGH_POINTS.map(|p| {
             let rotated = Vec2::new(p.x * cos - p.y * sin, p.x * sin + p.y * cos);
             rotated + center
         });
@@ -56,6 +68,7 @@ impl Tree {
 
         Self {
             points,
+            rough_points,
             center,
             rotation,
             circumcenter,
@@ -103,6 +116,29 @@ impl Tree {
         let radius_sum = Self::CIRCUMRADIUS * 2.0;
 
         if dist_sq > radius_sum * radius_sum {
+            return false;
+        }
+
+        let mut rough_overlap = false;
+
+        'rough: for i in 0..Self::ROUGH_POINT_COUNT {
+            let p0 = &self.rough_points[i];
+            let p1 = &self.rough_points[(i + 1) % Self::ROUGH_POINT_COUNT];
+            let s0 = Segment::new(*p0, *p1);
+
+            for j in 0..Self::ROUGH_POINT_COUNT {
+                let q0 = &other.rough_points[j];
+                let q1 = &other.rough_points[(j + 1) % Self::ROUGH_POINT_COUNT];
+                let s1 = Segment::new(*q0, *q1);
+
+                if s0.intersects(&s1) {
+                    rough_overlap = true;
+                    break 'rough;
+                }
+            }
+        }
+
+        if !rough_overlap {
             return false;
         }
 
