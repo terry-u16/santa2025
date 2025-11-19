@@ -17,7 +17,7 @@ use crate::{
 pub fn solve(id: usize, duration: Duration) -> Vec<Tree> {
     assert!(1 <= id && id <= 200);
 
-    let start_temp = 1e-1;
+    let start_temp = 1e0;
     let end_temp = 1e-4;
     let env = Env::new(id, start_temp, end_temp);
     let mut rng = Pcg64Dxsm::from_os_rng();
@@ -29,7 +29,7 @@ pub fn solve(id: usize, duration: Duration) -> Vec<Tree> {
         env.start_temp,
         env.end_temp,
         duration,
-        42,
+        rng.random(),
     );
 
     eprintln!("=== id: {} ===", id);
@@ -44,6 +44,7 @@ neighbors! {
     State,
     [
         MoveSingle => 1.0,
+        RotateAll => 0.01,
     ]
 }
 
@@ -183,5 +184,61 @@ impl annealing::Neighbor for MoveSingle {
 
     fn rollback(self, _env: &Self::Env, state: &mut Self::State) {
         state.trees[self.tree_index] = self.old_tree;
+    }
+}
+
+struct RotateAll {
+    state: State,
+}
+
+impl annealing::Neighbor for RotateAll {
+    type Env = Env;
+
+    type State = State;
+
+    fn generate(
+        env: &Self::Env,
+        state: &Self::State,
+        rng: &mut annealing::AnnealingRng,
+        progress: f64,
+    ) -> Option<Self> {
+        let mut new_state = state.clone();
+        let scale = env.start_temp.powf(1.0 - progress) * env.end_temp.powf(progress);
+        let theta_dist = Normal::new(0.0, PI * scale).unwrap();
+
+        let dtheta = theta_dist.sample(rng);
+        let sin = dtheta.sin();
+        let cos = dtheta.cos();
+
+        for tree in new_state.trees.iter_mut() {
+            let x = tree.center().x;
+            let y = tree.center().y;
+            let center = Vec2::new(x * cos - y * sin, x * sin + y * cos);
+            let mut new_rotation = tree.rotation() + dtheta;
+
+            while new_rotation > PI {
+                new_rotation -= 2.0 * PI;
+            }
+
+            while new_rotation < -PI {
+                new_rotation += 2.0 * PI;
+            }
+
+            *tree = Tree::new(center, new_rotation);
+        }
+
+        Some(Self { state: new_state })
+    }
+
+    fn preprocess(&mut self, _env: &Self::Env, state: &mut Self::State) {
+        std::mem::swap(state, &mut self.state);
+    }
+
+    fn postprocess(self, _env: &Self::Env, _state: &mut Self::State) {
+        // do nothing
+    }
+
+    fn rollback(self, _env: &Self::Env, state: &mut Self::State) {
+        *state = self.state;
     }
 }
