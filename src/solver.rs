@@ -37,6 +37,18 @@ pub fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: b
     if verbose {
         eprintln!("=== id: {} ===", id);
         eprintln!("{}", stats);
+    }
+
+    let initial_score = -stats.initial_score();
+    let final_score = -stats.best_score();
+
+    if initial_score > final_score {
+        eprintln!(
+            "id: {:0>3} | {:.5} -> {:.5} updated!",
+            id,
+            -stats.initial_score(),
+            -stats.best_score()
+        );
     } else {
         eprintln!(
             "id: {:0>3} | {:.5} -> {:.5}",

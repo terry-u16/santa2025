@@ -29,7 +29,7 @@ fn main() -> anyhow::Result<()> {
             .map(|id| {
                 solve(
                     id,
-                    std::time::Duration::from_secs(1),
+                    std::time::Duration::from_secs(id as u64),
                     loaded_trees.get(id - 1).cloned(),
                     false,
                 )
