@@ -204,7 +204,6 @@ impl Segment {
         let cb = self.p1 - other.p0;
         let cd = other.p1 - other.p0;
 
-        ab.cross(&ac).signum() * ab.cross(&ad).signum() <= 0.0
-            && cd.cross(&ca).signum() * cd.cross(&cb).signum() <= 0.0
+        ab.cross(&ac) * ab.cross(&ad) <= 0.0 && cd.cross(&ca) * cd.cross(&cb) <= 0.0
     }
 }
