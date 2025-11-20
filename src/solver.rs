@@ -106,6 +106,12 @@ impl Env {
         }
     }
 
+    fn far_penalty(&self, tree: &Tree) -> f64 {
+        (tree.center().x.abs() - 10.0)
+            .max(tree.center().y.abs() - 10.0)
+            .max(0.0)
+    }
+
     fn scale(&self, _progress: f64) -> f64 {
         //self.start_temp.powf(1.0 - progress) * self.end_temp.powf(progress)
         0.01
@@ -119,6 +125,7 @@ struct State {
     max_x_segtree: Segtree<Max>,
     min_y_segtree: Segtree<Min>,
     max_y_segtree: Segtree<Max>,
+    sum_penalty_segtree: Segtree<Additive>,
     flags: [[U256; Env::FLAG_MATRIX_SIZE]; Env::FLAG_MATRIX_SIZE],
 }
 
@@ -130,6 +137,7 @@ impl State {
         let mut max_x_segtree = Segtree::new(n);
         let mut min_y_segtree = Segtree::new(n);
         let mut max_y_segtree = Segtree::new(n);
+        let mut sum_penalty_segtree = Segtree::new(n);
         let mut flags = [[U256::zero(); Env::FLAG_MATRIX_SIZE]; Env::FLAG_MATRIX_SIZE];
 
         for (i, tree) in trees.iter().enumerate() {
@@ -137,6 +145,7 @@ impl State {
             max_x_segtree.set(i, tree.max_x());
             min_y_segtree.set(i, tree.min_y());
             max_y_segtree.set(i, tree.max_y());
+            sum_penalty_segtree.set(i, env.far_penalty(tree));
 
             let min_x = (tree.min_x() + Env::OFFSET) as usize;
             let max_x = (tree.max_x() + Env::OFFSET) as usize;
@@ -156,6 +165,7 @@ impl State {
             max_x_segtree,
             min_y_segtree,
             max_y_segtree,
+            sum_penalty_segtree,
             flags,
         }
     }
@@ -200,13 +210,7 @@ impl annealing::State for State {
 
     fn score(&self, env: &Self::Env) -> Self::Score {
         let mut score = self.calc_score(env);
-        let mut far_penalty = 0.0;
-
-        for tree in self.trees.iter() {
-            far_penalty += (tree.center().x.abs() - 10.0).max(0.0);
-            far_penalty += (tree.center().y.abs() - 10.0).max(0.0);
-        }
-
+        let far_penalty = self.sum_penalty_segtree.all_prod();
         score += far_penalty / env.n as f64;
         SingleScore(-score)
     }
@@ -289,7 +293,7 @@ impl annealing::Neighbor for MoveSingle {
         })
     }
 
-    fn preprocess(&mut self, _env: &Self::Env, state: &mut Self::State) {
+    fn preprocess(&mut self, env: &Self::Env, state: &mut Self::State) {
         state
             .min_x_segtree
             .set(self.tree_index, self.new_tree.min_x());
@@ -302,6 +306,9 @@ impl annealing::Neighbor for MoveSingle {
         state
             .max_y_segtree
             .set(self.tree_index, self.new_tree.max_y());
+        state
+            .sum_penalty_segtree
+            .set(self.tree_index, env.far_penalty(&self.new_tree));
     }
 
     fn postprocess(self, _env: &Self::Env, state: &mut Self::State) {
@@ -330,7 +337,7 @@ impl annealing::Neighbor for MoveSingle {
         state.trees[self.tree_index] = self.new_tree;
     }
 
-    fn rollback(self, _env: &Self::Env, state: &mut Self::State) {
+    fn rollback(self, env: &Self::Env, state: &mut Self::State) {
         state
             .min_x_segtree
             .set(self.tree_index, self.old_tree.min_x());
@@ -343,6 +350,9 @@ impl annealing::Neighbor for MoveSingle {
         state
             .max_y_segtree
             .set(self.tree_index, self.old_tree.max_y());
+        state
+            .sum_penalty_segtree
+            .set(self.tree_index, env.far_penalty(&self.old_tree));
     }
 }
 
@@ -373,5 +383,20 @@ impl Monoid for Max {
 
     fn binary_operation(a: &Self::S, b: &Self::S) -> Self::S {
         a.max(*b)
+    }
+}
+
+#[derive(Clone)]
+pub struct Additive(Infallible, PhantomData<fn() -> f64>);
+
+impl Monoid for Additive {
+    type S = f64;
+
+    fn identity() -> Self::S {
+        0.0
+    }
+
+    fn binary_operation(a: &Self::S, b: &Self::S) -> Self::S {
+        a + b
     }
 }
