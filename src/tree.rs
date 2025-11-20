@@ -111,14 +111,6 @@ impl Tree {
         self.rotation
     }
 
-    pub fn circumcenter(&self) -> Vec2 {
-        self.circumcenter
-    }
-
-    pub fn points(&self) -> &[Vec2; Self::POINT_COUNT] {
-        &self.points
-    }
-
     pub fn min_x(&self) -> f64 {
         self.min_x
     }
