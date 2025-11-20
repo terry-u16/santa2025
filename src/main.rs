@@ -1,8 +1,7 @@
-use std::process::Command;
-
 use crate::solver::solve;
 use anyhow::Context;
 use rayon::iter::{IntoParallelIterator, ParallelIterator as _};
+use std::process::Command;
 
 #[allow(dead_code)]
 mod annealing;
@@ -21,6 +20,8 @@ fn main() -> anyhow::Result<()> {
     const TEMP_PATH: &str = "data/submission_temp.csv";
 
     loop {
+        let now = time::OffsetDateTime::now_local().unwrap();
+        println!("[{}] Start solving...", now);
         let mut loaded_trees = io::load(PATH).context("Failed to load trees")?;
         println!("Initial score: {}", solver::calc_score_all(&loaded_trees));
 
@@ -29,7 +30,7 @@ fn main() -> anyhow::Result<()> {
             .map(|id| {
                 solve(
                     id,
-                    std::time::Duration::from_secs(id as u64),
+                    std::time::Duration::from_secs(id as u64 * 10),
                     loaded_trees.get(id - 1).cloned(),
                     false,
                 )
