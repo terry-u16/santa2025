@@ -1,7 +1,10 @@
-use crate::solver::solve;
+use crate::{solver::solve, tree::Tree};
 use anyhow::Context;
-use rayon::iter::{IntoParallelIterator, ParallelIterator as _};
-use std::process::Command;
+use itertools::Itertools;
+use std::{
+    process::Command,
+    sync::{Arc, Mutex},
+};
 
 #[allow(dead_code)]
 mod annealing;
@@ -22,31 +25,14 @@ fn main() -> anyhow::Result<()> {
     loop {
         let now = time::OffsetDateTime::now_local().unwrap();
         println!("[{}] Start solving...", now);
-        let mut loaded_trees = io::load(PATH).context("Failed to load trees")?;
+        let loaded_trees = io::load(PATH).context("Failed to load trees")?;
         println!("Initial score: {}", solver::calc_score_all(&loaded_trees));
 
-        let mut result = (1..=200)
-            .into_par_iter()
-            .map(|id| {
-                solve(
-                    id,
-                    std::time::Duration::from_secs(id as u64 * 10),
-                    loaded_trees.get(id - 1).cloned(),
-                    false,
-                )
-            })
-            .collect::<Vec<_>>();
+        let trees = run_single(&loaded_trees)?;
 
-        result.sort_unstable_by_key(|result| result.len());
+        println!("Final score: {}", solver::calc_score_all(&trees));
 
-        for trees in result.iter() {
-            let id = trees.len();
-            loaded_trees[id - 1] = trees.clone();
-        }
-
-        println!("Final score: {}", solver::calc_score_all(&loaded_trees));
-
-        io::save(TEMP_PATH, &loaded_trees).context("Failed to save trees")?;
+        io::save(TEMP_PATH, &trees).context("Failed to save trees")?;
 
         let status = Command::new("uv")
             .args(&["run", "py/metric.py", "-f", TEMP_PATH])
@@ -59,4 +45,62 @@ fn main() -> anyhow::Result<()> {
             println!("Overlapping detected, not updating the submission file.");
         }
     }
+}
+
+fn run_single(loaded_trees: &Vec<Vec<tree::Tree>>) -> anyhow::Result<Vec<Vec<tree::Tree>>> {
+    let num_threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
+    let tasks = (1..=200).collect_vec();
+    let tasks = Arc::new(Mutex::new(tasks));
+
+    let mut handles = Vec::new();
+
+    let results: Arc<Mutex<Vec<Vec<Tree>>>> = Arc::new(Mutex::new(loaded_trees.clone()));
+
+    for _ in 0..num_threads {
+        let tasks = Arc::clone(&tasks);
+        let results = Arc::clone(&results);
+        let loaded_trees = loaded_trees.clone();
+
+        let handle = std::thread::spawn(move || {
+            loop {
+                // --- 共有スタックから1個 pop ---
+                let task_opt = {
+                    let mut stack = tasks.lock().unwrap();
+                    stack.pop()
+                };
+
+                match task_opt {
+                    Some(id) => {
+                        let ts = loaded_trees.get(id - 1).cloned();
+                        let ts = solve(id, std::time::Duration::from_secs(id as u64), ts, false);
+
+                        {
+                            let mut res = results.lock().unwrap();
+                            res[id - 1] = ts;
+                        }
+                    }
+                    None => {
+                        break;
+                    }
+                }
+            }
+        });
+
+        handles.push(handle);
+    }
+
+    // 全スレッドが終わるのを待つ
+    for h in handles {
+        h.join().unwrap();
+    }
+
+    let mut trees = Arc::try_unwrap(results)
+        .expect("still has Arc clones")
+        .into_inner()
+        .unwrap();
+    trees.sort_unstable_by_key(|ts| ts.len());
+
+    Ok(trees)
 }
