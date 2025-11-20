@@ -85,6 +85,7 @@ neighbors! {
     State,
     [
         MoveSingle => 1.0,
+        MoveAll => 0.005,
     ]
 }
 
@@ -353,6 +354,76 @@ impl annealing::Neighbor for MoveSingle {
         state
             .sum_penalty_segtree
             .set(self.tree_index, env.far_penalty(&self.old_tree));
+    }
+}
+
+struct MoveAll {
+    state: State,
+}
+
+impl annealing::Neighbor for MoveAll {
+    type Env = Env;
+    type State = State;
+
+    fn generate(
+        env: &Self::Env,
+        state: &Self::State,
+        rng: &mut annealing::AnnealingRng,
+        progress: f64,
+    ) -> Option<Self> {
+        let scale = env.scale(progress);
+        let theta_dist = Normal::new(0.0, PI * scale).unwrap();
+
+        let x_average = state.trees.iter().map(|tree| tree.center().x).sum::<f64>() / env.n as f64;
+        let y_average = state.trees.iter().map(|tree| tree.center().y).sum::<f64>() / env.n as f64;
+        let dx = -x_average;
+        let dy = -y_average;
+        let dtheta = theta_dist.sample(rng);
+
+        let mut new_trees: Vec<Tree> = Vec::with_capacity(env.n);
+
+        for tree in state.trees.iter() {
+            let new_center = Vec2::new(tree.center().x + dx, tree.center().y + dy);
+            let mut new_rotation = tree.rotation() + dtheta;
+
+            while new_rotation > PI {
+                new_rotation -= 2.0 * PI;
+            }
+
+            while new_rotation < -PI {
+                new_rotation += 2.0 * PI;
+            }
+
+            let new_tree = Tree::new(new_center, new_rotation);
+            new_trees.push(new_tree);
+        }
+
+        for i in 0..new_trees.len() {
+            let tree_i = &new_trees[i];
+
+            for j in i + 1..new_trees.len() {
+                let tree_j = &new_trees[j];
+
+                if tree_i.collides(tree_j) {
+                    return None;
+                }
+            }
+        }
+
+        let state = State::new(env, new_trees);
+        Some(Self { state })
+    }
+
+    fn preprocess(&mut self, _env: &Self::Env, state: &mut Self::State) {
+        std::mem::swap(state, &mut self.state);
+    }
+
+    fn postprocess(self, _env: &Self::Env, _state: &mut Self::State) {
+        // do nothing
+    }
+
+    fn rollback(self, _env: &Self::Env, state: &mut Self::State) {
+        *state = self.state;
     }
 }
 
