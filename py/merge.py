@@ -166,6 +166,8 @@ def score(submissions: list[pd.DataFrame]) -> pd.DataFrame:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("files", nargs="+", help="入力するCSVファイル（複数可）")
+    # 出力ファイル（-o / --output で指定）
+    parser.add_argument("-o", "--output", default="data/merged.csv", help="出力CSVファイル")
     args = parser.parse_args()
 
     dataframes = []
@@ -175,4 +177,4 @@ if __name__ == "__main__":
         dataframes.append(df)
 
     merged_df = score(dataframes)
-    merged_df.to_csv("data/merged.csv", index=False)
+    merged_df.to_csv(args.output, index=False)

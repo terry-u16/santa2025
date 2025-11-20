@@ -22,37 +22,37 @@ fn main() -> anyhow::Result<()> {
     const PATH: &str = "data/submission.csv";
     const TEMP_PATH: &str = "data/submission_temp.csv";
 
-    loop {
-        let now = time::OffsetDateTime::now_local().unwrap();
-        println!("[{}] Start solving...", now);
-        let loaded_trees = io::load(PATH).context("Failed to load trees")?;
-        println!("Initial score: {}", solver::calc_score_all(&loaded_trees));
+    let now = time::OffsetDateTime::now_local().unwrap();
+    println!("[{}] Start solving...", now);
+    let loaded_trees = io::load(PATH).context("Failed to load trees")?;
+    println!("Initial score: {}", solver::calc_score_all(&loaded_trees));
 
-        for i in 0..200 {
-            println!(
-                "id: {:0>3} | {:.5}",
-                i + 1,
-                solver::calc_score(&loaded_trees[i])
-            );
-        }
-
-        let trees = run_single(&loaded_trees)?;
-
-        println!("Final score: {}", solver::calc_score_all(&trees));
-
-        io::save(TEMP_PATH, &trees).context("Failed to save trees")?;
-
-        let status = Command::new("uv")
-            .args(&["run", "py/metric.py", "-f", TEMP_PATH])
-            .status()?;
-
-        if status.success() {
-            std::fs::rename(TEMP_PATH, PATH).context("Failed to rename temp file")?;
-        } else {
-            std::fs::remove_file(TEMP_PATH).context("Failed to remove temp file")?;
-            println!("Overlapping detected, not updating the submission file.");
-        }
+    for i in 0..200 {
+        println!(
+            "id: {:0>3} | {:.5}",
+            i + 1,
+            solver::calc_score(&loaded_trees[i])
+        );
     }
+
+    let trees = run_single(&loaded_trees)?;
+
+    println!("Final score: {}", solver::calc_score_all(&trees));
+
+    io::save(TEMP_PATH, &trees).context("Failed to save trees")?;
+
+    let status = Command::new("uv")
+        .args(&["run", "py/metric.py", "-f", TEMP_PATH])
+        .status()?;
+
+    if status.success() {
+        std::fs::rename(TEMP_PATH, PATH).context("Failed to rename temp file")?;
+    } else {
+        std::fs::remove_file(TEMP_PATH).context("Failed to remove temp file")?;
+        println!("Overlapping detected, not updating the submission file.");
+    }
+
+    Ok(())
 }
 
 fn run_single(loaded_trees: &Vec<Vec<tree::Tree>>) -> anyhow::Result<Vec<Vec<tree::Tree>>> {
