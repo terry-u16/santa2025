@@ -21,8 +21,8 @@ use crate::{
 pub fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: bool) -> Vec<Tree> {
     assert!(1 <= id && id <= 200);
 
-    let start_temp = 1e-3;
-    let end_temp = 1e-5;
+    let start_temp = 3e-4;
+    let end_temp = 3e-7;
     let env = Env::new(id, start_temp, end_temp);
     let mut rng = Pcg64Dxsm::from_os_rng();
     let state = trees
