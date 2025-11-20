@@ -21,8 +21,8 @@ use crate::{
 pub fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: bool) -> Vec<Tree> {
     assert!(1 <= id && id <= 200);
 
-    let start_temp = 1e-1;
-    let end_temp = 1e-4;
+    let start_temp = 1e-3;
+    let end_temp = 1e-5;
     let env = Env::new(id, start_temp, end_temp);
     let mut rng = Pcg64Dxsm::from_os_rng();
     let state = trees
@@ -108,7 +108,7 @@ impl Env {
 
     fn scale(&self, _progress: f64) -> f64 {
         //self.start_temp.powf(1.0 - progress) * self.end_temp.powf(progress)
-        0.1
+        0.01
     }
 }
 
