@@ -22,7 +22,7 @@ pub fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: b
     assert!(1 <= id && id <= 200);
 
     let start_temp = 3e-2;
-    let end_temp = 3e-5;
+    let end_temp = 1e-5;
     let env = Env::new(id, start_temp, end_temp);
     let mut rng = Pcg64Dxsm::from_os_rng();
     let state = trees
