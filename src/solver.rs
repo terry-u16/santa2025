@@ -66,14 +66,18 @@ pub fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: b
     state.trees
 }
 
+pub fn calc_score(trees: &Vec<Tree>) -> f64 {
+    let env = Env::new(trees.len(), 1e0, 1e0);
+    let state = State::new(&env, trees.clone());
+    let score = state.calc_score(&env) / trees.len() as f64;
+    score
+}
+
 pub fn calc_score_all(trees: &[Vec<Tree>]) -> f64 {
     let mut total_score = 0.0;
 
     for trees in trees.iter() {
-        let env = Env::new(trees.len(), 1e0, 1e-4);
-        let state = State::new(&env, trees.clone());
-        let score = state.calc_score(&env) / trees.len() as f64;
-        total_score += score;
+        total_score += calc_score(trees);
     }
 
     total_score

@@ -28,6 +28,14 @@ fn main() -> anyhow::Result<()> {
         let loaded_trees = io::load(PATH).context("Failed to load trees")?;
         println!("Initial score: {}", solver::calc_score_all(&loaded_trees));
 
+        for i in 0..200 {
+            println!(
+                "id: {:0>3} | {:.5}",
+                i + 1,
+                solver::calc_score(&loaded_trees[i])
+            );
+        }
+
         let trees = run_single(&loaded_trees)?;
 
         println!("Final score: {}", solver::calc_score_all(&trees));
