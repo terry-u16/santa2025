@@ -21,8 +21,8 @@ use crate::{
 pub fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: bool) -> Vec<Tree> {
     assert!(1 <= id && id <= 200);
 
-    let start_temp = 3e-4;
-    let end_temp = 3e-7;
+    let start_temp = 3e-2;
+    let end_temp = 3e-5;
     let env = Env::new(id, start_temp, end_temp);
     let mut rng = Pcg64Dxsm::from_os_rng();
     let state = trees
@@ -45,20 +45,21 @@ pub fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: b
 
     let initial_score = -stats.initial_score();
     let final_score = -stats.best_score();
+    let n = env.n as f64;
 
     if initial_score > final_score {
         eprintln!(
             "id: {:0>3} | {:.5} -> {:.5} updated!",
             id,
-            -stats.initial_score(),
-            -stats.best_score()
+            -stats.initial_score() / n,
+            -stats.best_score() / n
         );
     } else {
         eprintln!(
             "id: {:0>3} | {:.5} -> {:.5}",
             id,
-            -stats.initial_score(),
-            -stats.best_score()
+            -stats.initial_score() / n,
+            -stats.best_score() / n
         );
     }
 
@@ -71,7 +72,7 @@ pub fn calc_score_all(trees: &[Vec<Tree>]) -> f64 {
     for trees in trees.iter() {
         let env = Env::new(trees.len(), 1e0, 1e-4);
         let state = State::new(&env, trees.clone());
-        let score = state.calc_score(&env);
+        let score = state.calc_score(&env) / trees.len() as f64;
         total_score += score;
     }
 
@@ -112,9 +113,8 @@ impl Env {
             .max(0.0)
     }
 
-    fn scale(&self, _progress: f64) -> f64 {
-        //self.start_temp.powf(1.0 - progress) * self.end_temp.powf(progress)
-        0.01
+    fn scale(&self, progress: f64) -> f64 {
+        self.start_temp.powf(1.0 - progress) * self.end_temp.powf(progress)
     }
 }
 
@@ -190,7 +190,7 @@ impl State {
         Self::new(env, trees)
     }
 
-    fn calc_score(&self, env: &Env) -> f64 {
+    fn calc_score(&self, _env: &Env) -> f64 {
         let min_x = self.min_x_segtree.all_prod();
         let max_x = self.max_x_segtree.all_prod();
         let min_y = self.min_y_segtree.all_prod();
@@ -199,7 +199,7 @@ impl State {
         let lx = max_x - min_x;
         let ly = max_y - min_y;
         let l = lx.max(ly);
-        let score = l * l / env.n as f64;
+        let score = l * l;
         score
     }
 }
@@ -211,7 +211,7 @@ impl annealing::State for State {
     fn score(&self, env: &Self::Env) -> Self::Score {
         let mut score = self.calc_score(env);
         let far_penalty = self.sum_penalty_segtree.all_prod();
-        score += far_penalty / env.n as f64;
+        score += far_penalty;
         SingleScore(-score)
     }
 }
