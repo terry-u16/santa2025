@@ -1,4 +1,4 @@
-use crate::annealer::{self, Env, Neighbors, State, calc_score};
+use crate::annealer::{self, Env, Neighbors, State};
 use crate::common::annealing::SimdSelector;
 use crate::common::geo2d::Vec2;
 use crate::common::util::ChangeMinMax;
