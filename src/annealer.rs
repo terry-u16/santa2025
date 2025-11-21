@@ -1,70 +1,19 @@
+use crate::common::random::RandExtension;
+use crate::neighbors;
+use crate::{
+    common::annealing::{self, SingleScore},
+    common::geo2d::Vec2,
+    tree::Tree,
+};
 use ac_library::Monoid;
 use ac_library::Segtree;
 use primitive_types::U256;
-use rand::{Rng, SeedableRng};
+use rand::Rng;
 use rand_distr::Distribution as _;
 use rand_distr::Normal;
-use rand_pcg::Pcg64Dxsm;
 use std::convert::Infallible;
 use std::f64::consts::PI;
 use std::marker::PhantomData;
-use std::time::Duration;
-
-use crate::annealing::SimdSelector;
-use crate::random::RandExtension;
-use crate::{
-    annealing::{self, SingleScore},
-    geo2d::Vec2,
-    tree::Tree,
-};
-
-pub fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: bool) -> Vec<Tree> {
-    assert!(1 <= id && id <= 200);
-
-    let start_temp = 1e-2;
-    let end_temp = 1e-5;
-    let env = Env::new(id, start_temp, end_temp);
-    let mut rng = Pcg64Dxsm::from_os_rng();
-    let state = trees
-        .map(|trees| State::new(&env, trees))
-        .unwrap_or_else(|| State::generate(&env, &mut rng));
-
-    let (state, stats) = annealing::run_annealing::<Neighbors, SimdSelector, 16>(
-        &env,
-        state,
-        env.start_temp,
-        env.end_temp,
-        duration,
-        rng.random(),
-    );
-
-    if verbose {
-        eprintln!("=== id: {} ===", id);
-        eprintln!("{}", stats);
-    }
-
-    let initial_score = -stats.initial_score();
-    let final_score = -stats.best_score();
-    let n = env.n as f64;
-
-    if initial_score > final_score {
-        eprintln!(
-            "id: {:0>3} | {:.5} -> {:.5} updated!",
-            id,
-            -stats.initial_score() / n,
-            -stats.best_score() / n
-        );
-    } else {
-        eprintln!(
-            "id: {:0>3} | {:.5} -> {:.5}",
-            id,
-            -stats.initial_score() / n,
-            -stats.best_score() / n
-        );
-    }
-
-    state.trees
-}
 
 pub fn calc_score(trees: &Vec<Tree>) -> f64 {
     let env = Env::new(trees.len(), 1e0, 1e0);
@@ -94,17 +43,17 @@ neighbors! {
 }
 
 #[derive(Debug, Clone)]
-struct Env {
-    n: usize,
-    start_temp: f64,
-    end_temp: f64,
+pub struct Env {
+    pub n: usize,
+    pub start_temp: f64,
+    pub end_temp: f64,
 }
 
 impl Env {
     const FLAG_MATRIX_SIZE: usize = 31;
     const OFFSET: f64 = 15.0;
 
-    fn new(n: usize, start_temp: f64, end_temp: f64) -> Self {
+    pub fn new(n: usize, start_temp: f64, end_temp: f64) -> Self {
         Self {
             n,
             start_temp,
@@ -112,20 +61,20 @@ impl Env {
         }
     }
 
-    fn far_penalty(&self, tree: &Tree) -> f64 {
+    pub fn far_penalty(&self, tree: &Tree) -> f64 {
         (tree.center().x.abs() - 10.0)
             .max(tree.center().y.abs() - 10.0)
             .max(0.0)
     }
 
-    fn scale(&self, progress: f64) -> f64 {
+    pub fn scale(&self, progress: f64) -> f64 {
         self.start_temp.powf(1.0 - progress) * self.end_temp.powf(progress)
     }
 }
 
 #[derive(Clone)]
-struct State {
-    trees: Vec<Tree>,
+pub struct State {
+    pub trees: Vec<Tree>,
     min_x_segtree: Segtree<Min>,
     max_x_segtree: Segtree<Max>,
     min_y_segtree: Segtree<Min>,
@@ -135,7 +84,7 @@ struct State {
 }
 
 impl State {
-    fn new(env: &Env, trees: Vec<Tree>) -> Self {
+    pub fn new(env: &Env, trees: Vec<Tree>) -> Self {
         let n = env.n;
 
         let mut min_x_segtree = Segtree::new(n);
@@ -175,7 +124,7 @@ impl State {
         }
     }
 
-    fn generate(env: &Env, rng: &mut impl Rng) -> Self {
+    pub fn generate(env: &Env, rng: &mut impl Rng) -> Self {
         let mut trees: Vec<Tree> = Vec::with_capacity(env.n);
 
         for _ in 0..env.n {
@@ -195,7 +144,7 @@ impl State {
         Self::new(env, trees)
     }
 
-    fn calc_score(&self, _env: &Env) -> f64 {
+    pub fn calc_score(&self, _env: &Env) -> f64 {
         let min_x = self.min_x_segtree.all_prod();
         let max_x = self.max_x_segtree.all_prod();
         let min_y = self.min_y_segtree.all_prod();

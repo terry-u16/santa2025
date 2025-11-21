@@ -131,7 +131,7 @@ macro_rules! neighbors {
             $( $variant:ident => $weight:expr ),+ $(,)?
         ]
     ) => {
-        use $crate::annealing::Neighbor as _;
+        use $crate::common::annealing::Neighbor as _;
 
         // generate()内のmatch式で使用するNEIGHBOR_INDEXを定義する
         neighbors! {
@@ -153,14 +153,14 @@ macro_rules! neighbors {
             $( $variant:ident => $weight:expr ),+ $(,)?
         ]
     ) => {
-        struct $delegator_name;
+        pub struct $delegator_name;
 
         impl $delegator_name {
             thread_local!(static WEIGHTS: std::cell::RefCell<Vec<Box<dyn FnMut() -> f64>>> = std::cell::RefCell::new(vec![$(Box::new(|| $weight), )+]));
             const NAMES: &'static [&'static str] = &[$(stringify!($variant), )+];
         }
 
-        impl $crate::annealing::NeighborDelegator for $delegator_name
+        impl $crate::common::annealing::NeighborDelegator for $delegator_name
         {
             type Env = $env;
             type State = $state;
@@ -176,7 +176,7 @@ macro_rules! neighbors {
                 Self::NAMES
             }
 
-            fn step(context: &mut $crate::annealing::AnnealingContext<Self::Env, Self::State>, neighbor_index: usize) {
+            fn step(context: &mut $crate::common::annealing::AnnealingContext<Self::Env, Self::State>, neighbor_index: usize) {
                 match neighbor_index {
                     $($variant::NEIGHBOR_INDEX => {
                         let Some(neighbor) = $variant::generate(context.env, &context.state, &mut context.rng, context.progress) else {

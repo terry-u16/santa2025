@@ -1,6 +1,6 @@
 use anyhow::{Context, ensure};
 
-use crate::{geo2d::Vec2, tree::Tree};
+use crate::{common::geo2d::Vec2, tree::Tree};
 
 pub fn load(path: &str) -> anyhow::Result<Vec<Vec<Tree>>> {
     let input = std::fs::read_to_string(path).expect("Failed to read input file");

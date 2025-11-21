@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 ac-library-rs = "0.2.0"
 anyhow = "1.0.100"
+clap = { version = "4.5.53", features = ["derive"] }
 itertools = "0.14.0"
 num = "0.4.3"
 primitive-types = "0.14.0"

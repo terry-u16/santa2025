@@ -1,4 +1,4 @@
-use crate::geo2d::{Segment, Vec2};
+use crate::common::geo2d::{Segment, Vec2};
 
 pub const EPS: f64 = 1e-9;
 
