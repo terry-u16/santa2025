@@ -1,12 +1,11 @@
 use crate::annealer::{self, Env, Neighbors, State};
 use crate::common::annealing::SimdSelector;
 use crate::common::geo2d::Vec2;
-use crate::common::util::ChangeMinMax;
 use crate::io;
 use crate::{common::annealing, tree::Tree};
 use anyhow::Context as _;
 use itertools::Itertools as _;
-use rand::seq::{IndexedRandom, SliceRandom as _};
+use ordered_float::OrderedFloat;
 use rand::{Rng, SeedableRng, rng};
 use rand_pcg::Pcg64Dxsm;
 use std::f64::consts::PI;
@@ -157,114 +156,115 @@ fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: bool)
 }
 
 fn generate_initial_solution(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
-    const TRIAL_CNT: usize = 5;
-    const X_OFFSET: f64 = 0.7;
-    const X_OFFSET_ODD: f64 = 0.35;
-    const Y_OFFSET: f64 = 1.0;
-    const Y_OFFSET_ODD: f64 = 0.8;
-    let mut best_solution = vec![];
-    let mut best_score = f64::INFINITY;
-    let col_lower = ((id as f64).sqrt() as usize / 2).max(1);
-    let col_upper = col_lower * 2;
+    if rng.random_bool(0.5) {
+        gen_tree_rowwise(id, rng)
+    } else {
+        gen_tree_colwise(id, rng)
+    }
+}
 
-    for _ in 0..TRIAL_CNT {
-        let col_len_even = rng.random_range(col_lower..=col_upper);
-        let col_len_odd_cands = [
-            col_len_even,
-            col_len_even,
-            (col_len_even - 1).max(1),
-            col_len_even + 1,
-        ];
-        let col_len_odd = col_len_odd_cands.choose(rng).copied().unwrap();
+const X_OFFSET: f64 = 0.7;
+const X_OFFSET_ODD: f64 = 0.35;
+const Y_OFFSET: f64 = 1.0;
+const Y_OFFSET_ODD: f64 = 0.8;
 
-        let mut line_cnts = vec![];
-        let mut total_count = 0;
+fn gen_tree_rowwise(count: usize, rng: &mut impl Rng) -> Vec<Tree> {
+    let col_lower = (((count as f64).sqrt() * 0.9).round() as usize - 1).max(1);
+    let col_upper = col_lower + 2;
+    let col_len_even = rng.random_range(col_lower..=col_upper);
+    let col_len_odd = if rng.random_bool(0.5) {
+        col_len_even
+    } else {
+        (col_len_even - 1).max(1)
+    };
 
-        while total_count < id {
-            let line_cnt = if line_cnts.len() % 2 == 0 {
-                col_len_even
-            } else {
-                col_len_odd
-            };
-            line_cnts.push(line_cnt);
-            total_count += line_cnt;
-        }
+    let mut remaining = count;
+    let mut trees = vec![];
+    let offset = rng.random_range(0..col_len_even);
 
-        if total_count > id {
-            let diff = total_count - id;
-            let row = if rng.random_bool(0.1) {
-                rng.random_range(0..line_cnts.len())
-            } else {
-                line_cnts.len() - 1
-            };
-            line_cnts[row] -= diff;
-        }
+    for row in 0.. {
+        let (row_cnt, x_offset, y_offset, angle) = if row % 2 == 0 {
+            (col_len_even, 0.0, (row / 2) as f64 * Y_OFFSET, 0.0)
+        } else {
+            (
+                col_len_odd,
+                X_OFFSET_ODD,
+                (row / 2) as f64 * Y_OFFSET + Y_OFFSET_ODD,
+                PI,
+            )
+        };
 
-        let mut trees = vec![];
+        for i in 0..col_len_even {
+            let col = (i + offset) % col_len_even;
 
-        for row in 0..line_cnts.len() {
-            let cand_cnt = if row % 2 == 0 {
-                col_len_even
-            } else {
-                col_len_odd
-            };
-
-            let mut candidates = if rng.random_bool(0.1) {
-                let mut candidates = (0..cand_cnt).collect_vec();
-                candidates.shuffle(rng);
-                candidates.truncate(line_cnts[row]);
-                candidates
-            } else {
-                let offset = rng.random_range(0..cand_cnt);
-                (offset..offset + line_cnts[row])
-                    .map(|i| i % cand_cnt)
-                    .collect_vec()
-            };
-
-            candidates.sort_unstable();
-
-            let y = if row % 2 == 0 {
-                (row / 2) as f64 * Y_OFFSET
-            } else {
-                (row / 2) as f64 * Y_OFFSET + Y_OFFSET_ODD
-            };
-            let angle = if row % 2 == 0 { 0.0 } else { PI };
-
-            for &col in candidates.iter() {
-                let x = if row % 2 == 0 {
-                    col as f64 * X_OFFSET
-                } else {
-                    if col_len_even < col_len_odd {
-                        col as f64 * X_OFFSET - X_OFFSET_ODD
-                    } else {
-                        col as f64 * X_OFFSET + X_OFFSET_ODD
-                    }
-                };
-                trees.push(Tree::new(Vec2::new(x, y), angle));
+            if col >= row_cnt {
+                continue;
             }
-        }
 
-        let mut center = Vec2::new(0.0, 0.0);
+            let x = col as f64 * X_OFFSET + x_offset;
+            let y = y_offset;
+            trees.push(Tree::new(Vec2::new(x, y), angle));
+            remaining -= 1;
 
-        for tree in trees.iter() {
-            center += tree.center();
-        }
-
-        center = center / (trees.len() as f64);
-
-        for tree in trees.iter_mut() {
-            let c = tree.center();
-            let new_c = c - center;
-            *tree = Tree::new(new_c, tree.rotation());
-        }
-
-        let state = State::new(&Env::new(id, 0.0, 0.0), trees);
-        let score = annealer::calc_score(&state.trees);
-
-        if best_score.change_min(score) {
-            best_solution = state.trees;
+            if remaining == 0 {
+                trees.sort_unstable_by_key(|t| {
+                    (OrderedFloat(t.center().y), OrderedFloat(t.center().x))
+                });
+                return trees;
+            }
         }
     }
 
-    best_solution
+    unreachable!();
+}
+
+fn gen_tree_colwise(count: usize, rng: &mut impl Rng) -> Vec<Tree> {
+    let row_lower = (((count as f64).sqrt() * 0.6).round() as usize - 1).max(1);
+    let row_upper = row_lower + 2;
+
+    let row_len_even = rng.random_range(row_lower..=row_upper);
+    let row_len_odd = if rng.random_bool(0.5) {
+        row_len_even
+    } else {
+        (row_len_even - 1).max(1)
+    };
+
+    let mut remaining = count;
+    let mut trees = vec![];
+    let offset = rng.random_range(0..row_len_even);
+
+    for col in 0.. {
+        let (col_cnt, x_offset, y_offset, angle) = if col % 2 == 0 {
+            (row_len_even, (col / 2) as f64 * X_OFFSET, 0.0, 0.0)
+        } else {
+            (
+                row_len_odd,
+                (col / 2) as f64 * X_OFFSET + X_OFFSET_ODD,
+                Y_OFFSET_ODD,
+                PI,
+            )
+        };
+
+        for i in 0..row_len_even {
+            let row = (i + offset) % row_len_even;
+
+            if row >= col_cnt {
+                continue;
+            }
+
+            let x = x_offset;
+            let y = row as f64 * Y_OFFSET + y_offset;
+            trees.push(Tree::new(Vec2::new(x, y), angle));
+            remaining -= 1;
+
+            if remaining == 0 {
+                trees.sort_unstable_by_key(|t| {
+                    (OrderedFloat(t.center().x), OrderedFloat(t.center().y))
+                });
+                return trees;
+            }
+        }
+    }
+
+    unreachable!();
 }
