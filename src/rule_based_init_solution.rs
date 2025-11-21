@@ -169,7 +169,12 @@ fn generate_initial_solution(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
 
     for _ in 0..TRIAL_CNT {
         let col_len_even = rng.random_range(col_lower..=col_upper);
-        let col_len_odd_cands = [col_len_even, (col_len_even - 1).max(1), col_len_even + 1];
+        let col_len_odd_cands = [
+            col_len_even,
+            col_len_even,
+            (col_len_even - 1).max(1),
+            col_len_even + 1,
+        ];
         let col_len_odd = col_len_odd_cands.choose(rng).copied().unwrap();
 
         let mut line_cnts = vec![];
