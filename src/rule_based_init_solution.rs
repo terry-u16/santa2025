@@ -82,7 +82,7 @@ fn run_single(loaded_trees: &Vec<Vec<Tree>>) -> anyhow::Result<Vec<Vec<Tree>>> {
                         let ts = generate_initial_solution(id, &mut rng());
                         let ts = solve(
                             id,
-                            std::time::Duration::from_secs(id as u64),
+                            std::time::Duration::from_secs(id as u64 * 2),
                             Some(ts),
                             false,
                         );
@@ -157,7 +157,7 @@ fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: bool)
 }
 
 fn generate_initial_solution(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
-    const TRIAL_CNT: usize = 10;
+    const TRIAL_CNT: usize = 5;
     const X_OFFSET: f64 = 0.7;
     const X_OFFSET_ODD: f64 = 0.35;
     const Y_OFFSET: f64 = 1.0;
@@ -192,7 +192,11 @@ fn generate_initial_solution(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
 
         if total_count > id {
             let diff = total_count - id;
-            let row = rng.random_range(0..line_cnts.len());
+            let row = if rng.random_bool(0.5) {
+                rng.random_range(0..line_cnts.len())
+            } else {
+                line_cnts.len() - 1
+            };
             line_cnts[row] -= diff;
         }
 
@@ -204,10 +208,17 @@ fn generate_initial_solution(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
             } else {
                 col_len_odd
             };
-            let mut candidates = (0..cand_cnt).collect_vec();
-            candidates.shuffle(rng);
-            let candidates = &mut candidates[0..line_cnts[row]];
-            candidates.sort_unstable();
+
+            let candidates = if rng.random_bool(0.5) {
+                let mut candidates = (0..cand_cnt).collect_vec();
+                candidates.shuffle(rng);
+                candidates.truncate(line_cnts[row]);
+                candidates.sort_unstable();
+                candidates
+            } else {
+                let offset = rng.random_range(0..=cand_cnt - line_cnts[row]);
+                (offset..offset + line_cnts[row]).collect_vec()
+            };
 
             let y = if row % 2 == 0 {
                 (row / 2) as f64 * Y_OFFSET
