@@ -192,7 +192,7 @@ fn generate_initial_solution(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
 
         if total_count > id {
             let diff = total_count - id;
-            let row = if rng.random_bool(0.5) {
+            let row = if rng.random_bool(0.1) {
                 rng.random_range(0..line_cnts.len())
             } else {
                 line_cnts.len() - 1
@@ -209,7 +209,7 @@ fn generate_initial_solution(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
                 col_len_odd
             };
 
-            let mut candidates = if rng.random_bool(0.5) {
+            let mut candidates = if rng.random_bool(0.1) {
                 let mut candidates = (0..cand_cnt).collect_vec();
                 candidates.shuffle(rng);
                 candidates.truncate(line_cnts[row]);
