@@ -172,7 +172,7 @@ fn gen_tree_rowwise(count: usize, rng: &mut impl Rng) -> Vec<Tree> {
     let col_lower = (((count as f64).sqrt() * 0.9).round() as usize - 1).max(1);
     let col_upper = col_lower + 2;
     let col_len_even = rng.random_range(col_lower..=col_upper);
-    let col_len_odd = if rng.random_bool(0.5) {
+    let col_len_odd = if rng.random_bool(0.8) {
         col_len_even
     } else {
         (col_len_even - 1).max(1)
@@ -223,7 +223,7 @@ fn gen_tree_colwise(count: usize, rng: &mut impl Rng) -> Vec<Tree> {
     let row_upper = row_lower + 2;
 
     let row_len_even = rng.random_range(row_lower..=row_upper);
-    let row_len_odd = if rng.random_bool(0.5) {
+    let row_len_odd = if rng.random_bool(0.8) {
         row_len_even
     } else {
         (row_len_even - 1).max(1)
