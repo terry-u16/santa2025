@@ -209,16 +209,19 @@ fn generate_initial_solution(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
                 col_len_odd
             };
 
-            let candidates = if rng.random_bool(0.5) {
+            let mut candidates = if rng.random_bool(0.5) {
                 let mut candidates = (0..cand_cnt).collect_vec();
                 candidates.shuffle(rng);
                 candidates.truncate(line_cnts[row]);
-                candidates.sort_unstable();
                 candidates
             } else {
-                let offset = rng.random_range(0..=cand_cnt - line_cnts[row]);
-                (offset..offset + line_cnts[row]).collect_vec()
+                let offset = rng.random_range(0..cand_cnt);
+                (offset..offset + line_cnts[row])
+                    .map(|i| i % cand_cnt)
+                    .collect_vec()
             };
+
+            candidates.sort_unstable();
 
             let y = if row % 2 == 0 {
                 (row / 2) as f64 * Y_OFFSET
