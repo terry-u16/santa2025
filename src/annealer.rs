@@ -1,4 +1,5 @@
 use crate::common::random::RandExtension;
+use crate::common::simd::AlignedF64;
 use crate::neighbors;
 use crate::{
     common::annealing::{self, SingleScore},
@@ -37,7 +38,7 @@ neighbors! {
     State,
     [
         MoveSingle => 1.0,
-        MoveAll => 0.005,
+        MoveAll => 0.001,
     ]
 }
 
@@ -75,6 +76,10 @@ pub struct State {
     max_x_segtree: Segtree<Max>,
     min_y_segtree: Segtree<Min>,
     max_y_segtree: Segtree<Max>,
+    min_x: Vec<AlignedF64>,
+    max_x: Vec<AlignedF64>,
+    min_y: Vec<AlignedF64>,
+    max_y: Vec<AlignedF64>,
     sum_penalty_segtree: Segtree<Additive>,
 }
 
@@ -87,6 +92,10 @@ impl State {
         let mut min_y_segtree = Segtree::new(n);
         let mut max_y_segtree = Segtree::new(n);
         let mut sum_penalty_segtree = Segtree::new(n);
+        let mut min_x = vec![AlignedF64([f64::NAN; 4]); (n + 3) / 4];
+        let mut max_x = vec![AlignedF64([f64::NAN; 4]); (n + 3) / 4];
+        let mut min_y = vec![AlignedF64([f64::NAN; 4]); (n + 3) / 4];
+        let mut max_y = vec![AlignedF64([f64::NAN; 4]); (n + 3) / 4];
 
         for (i, tree) in trees.iter().enumerate() {
             min_x_segtree.set(i, tree.min_x());
@@ -94,6 +103,13 @@ impl State {
             min_y_segtree.set(i, tree.min_y());
             max_y_segtree.set(i, tree.max_y());
             sum_penalty_segtree.set(i, env.far_penalty(tree));
+
+            let ii = i / 4;
+            let jj = i % 4;
+            min_x[ii].0[jj] = tree.min_x();
+            max_x[ii].0[jj] = tree.max_x();
+            min_y[ii].0[jj] = tree.min_y();
+            max_y[ii].0[jj] = tree.max_y();
         }
 
         Self {
@@ -103,6 +119,10 @@ impl State {
             min_y_segtree,
             max_y_segtree,
             sum_penalty_segtree,
+            min_x,
+            max_x,
+            min_y,
+            max_y,
         }
     }
 
@@ -137,6 +157,41 @@ impl State {
         let l = lx.max(ly);
         let score = l * l;
         score
+    }
+
+    #[target_feature(enable = "avx,avx2")]
+    unsafe fn check_collision(&self, new_tree: &Tree, skip_index: usize) -> bool {
+        let n_chunks = self.min_x.len();
+
+        for chunk_index in 0..n_chunks {
+            let min_x_chunk = &self.min_x[chunk_index];
+            let max_x_chunk = &self.max_x[chunk_index];
+            let min_y_chunk = &self.min_y[chunk_index];
+            let max_y_chunk = &self.max_y[chunk_index];
+
+            let collision_mask =
+                new_tree.maybe_collides(min_x_chunk, max_x_chunk, min_y_chunk, max_y_chunk);
+
+            if collision_mask == 0 {
+                continue;
+            }
+
+            for j in 0..4 {
+                let tree_index = chunk_index * 4 + j;
+
+                if ((collision_mask >> j) & 1 == 0) || chunk_index * 4 + j == skip_index {
+                    continue;
+                }
+
+                let other_tree = &self.trees[tree_index];
+
+                if new_tree.collides(other_tree) {
+                    return true;
+                }
+            }
+        }
+
+        false
     }
 }
 
@@ -192,10 +247,8 @@ impl annealing::Neighbor for MoveSingle {
 
         let new_tree = Tree::new(new_center, new_rotation);
 
-        for i in 0..env.n {
-            if i != tree_index && new_tree.collides(&state.trees[i]) {
-                return None;
-            }
+        if unsafe { state.check_collision(&new_tree, tree_index) } {
+            return None;
         }
 
         Some(Self {
@@ -221,6 +274,14 @@ impl annealing::Neighbor for MoveSingle {
         state
             .sum_penalty_segtree
             .set(self.tree_index, env.far_penalty(&self.new_tree));
+
+        let ii = self.tree_index / 4;
+        let jj = self.tree_index % 4;
+
+        state.min_x[ii].0[jj] = self.new_tree.min_x();
+        state.max_x[ii].0[jj] = self.new_tree.max_x();
+        state.min_y[ii].0[jj] = self.new_tree.min_y();
+        state.max_y[ii].0[jj] = self.new_tree.max_y();
     }
 
     fn postprocess(self, _env: &Self::Env, state: &mut Self::State) {
@@ -243,6 +304,14 @@ impl annealing::Neighbor for MoveSingle {
         state
             .sum_penalty_segtree
             .set(self.tree_index, env.far_penalty(&self.old_tree));
+
+        let ii = self.tree_index / 4;
+        let jj = self.tree_index % 4;
+
+        state.min_x[ii].0[jj] = self.old_tree.min_x();
+        state.max_x[ii].0[jj] = self.old_tree.max_x();
+        state.min_y[ii].0[jj] = self.old_tree.min_y();
+        state.max_y[ii].0[jj] = self.old_tree.max_y();
     }
 }
 
@@ -287,19 +356,16 @@ impl annealing::Neighbor for MoveAll {
             new_trees.push(new_tree);
         }
 
-        for i in 0..new_trees.len() {
-            let tree_i = &new_trees[i];
+        let state = State::new(env, new_trees);
 
-            for j in i + 1..new_trees.len() {
-                let tree_j = &new_trees[j];
+        for i in 0..env.n {
+            let tree = &state.trees[i];
 
-                if tree_i.collides(tree_j) {
-                    return None;
-                }
+            if unsafe { state.check_collision(tree, i) } {
+                return None;
             }
         }
 
-        let state = State::new(env, new_trees);
         Some(Self { state })
     }
 
