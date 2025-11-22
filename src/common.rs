@@ -6,3 +6,4 @@ pub mod geo2d;
 pub mod random;
 #[allow(dead_code)]
 pub mod util;
+pub mod simd;
