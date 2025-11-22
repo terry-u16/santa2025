@@ -3,7 +3,8 @@ use crate::common::annealing::SimdSelector;
 use crate::io;
 use crate::{common::annealing, tree::Tree};
 use anyhow::Context as _;
-use rand::{Rng, SeedableRng, rng};
+use itertools::Itertools;
+use rand::{Rng, SeedableRng};
 use rand_pcg::Pcg64Dxsm;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -50,15 +51,7 @@ fn run_single(loaded_trees: &Vec<Vec<Tree>>) -> anyhow::Result<Vec<Vec<Tree>>> {
     let num_threads = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4);
-    let mut tasks = vec![
-        5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 31,
-        32, 33, 34, 35, 37, 38, 39, 41,
-    ];
-
-    if rng().random_bool(0.5) {
-        tasks[0] = 6;
-    }
-
+    let tasks = (5..=68).collect_vec();
     let tasks = Arc::new(Mutex::new(tasks));
 
     let mut handles = Vec::new();
@@ -81,7 +74,12 @@ fn run_single(loaded_trees: &Vec<Vec<Tree>>) -> anyhow::Result<Vec<Vec<Tree>>> {
                 match task_opt {
                     Some(id) => {
                         let ts = loaded_trees.get(id - 1).cloned();
-                        let ts = solve(id, std::time::Duration::from_secs(600), ts, false);
+                        let ts = solve(
+                            id,
+                            std::time::Duration::from_secs(id as u64 * 10),
+                            ts,
+                            false,
+                        );
 
                         {
                             let mut res = results.lock().unwrap();
