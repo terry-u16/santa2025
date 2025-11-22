@@ -13,7 +13,7 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-pub fn run() -> anyhow::Result<()> {
+pub fn run(high_temp: f64, low_temp: f64) -> anyhow::Result<()> {
     const PATH: &str = "data/submission.csv";
     const TEMP_PATH: &str = "data/submission_temp.csv";
 
@@ -31,7 +31,7 @@ pub fn run() -> anyhow::Result<()> {
             );
         }
 
-        let trees = run_single(&loaded_trees)?;
+        let trees = run_single(&loaded_trees, high_temp, low_temp)?;
 
         println!("Final score: {}", annealer::calc_score_all(&trees));
 
@@ -50,7 +50,11 @@ pub fn run() -> anyhow::Result<()> {
     }
 }
 
-fn run_single(loaded_trees: &Vec<Vec<Tree>>) -> anyhow::Result<Vec<Vec<Tree>>> {
+fn run_single(
+    loaded_trees: &Vec<Vec<Tree>>,
+    high_temp: f64,
+    low_temp: f64,
+) -> anyhow::Result<Vec<Vec<Tree>>> {
     let num_threads = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4);
@@ -83,6 +87,8 @@ fn run_single(loaded_trees: &Vec<Vec<Tree>>) -> anyhow::Result<Vec<Vec<Tree>>> {
                             id,
                             std::time::Duration::from_secs(id as u64 * 10),
                             Some(ts),
+                            high_temp,
+                            low_temp,
                             false,
                         );
 
@@ -127,11 +133,18 @@ fn run_single(loaded_trees: &Vec<Vec<Tree>>) -> anyhow::Result<Vec<Vec<Tree>>> {
     Ok(trees)
 }
 
-fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: bool) -> Vec<Tree> {
+fn solve(
+    id: usize,
+    duration: Duration,
+    trees: Option<Vec<Tree>>,
+    high_temp: f64,
+    low_temp: f64,
+    verbose: bool,
+) -> Vec<Tree> {
     assert!(1 <= id && id <= 200);
 
-    let start_temp = 1e-2;
-    let end_temp = 1e-5;
+    let start_temp = high_temp;
+    let end_temp = low_temp;
     let env = Env::new(id, start_temp, end_temp);
     let mut rng = Pcg64Dxsm::from_os_rng();
     let state = trees

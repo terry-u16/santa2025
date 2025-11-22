@@ -11,8 +11,14 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Iterative => iterative_annealing::run(),
-        Commands::Rule => rule_based_init_solution::run(),
+        Commands::Iterative {
+            high_temp,
+            low_temp,
+        } => iterative_annealing::run(high_temp, low_temp),
+        Commands::Rule {
+            high_temp,
+            low_temp,
+        } => rule_based_init_solution::run(high_temp, low_temp),
     }
 }
 
@@ -25,6 +31,16 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    Iterative,
-    Rule,
+    Iterative {
+        #[arg(short, long, default_value_t = 1e-2)]
+        high_temp: f64,
+        #[arg(short, long, default_value_t = 1e-5)]
+        low_temp: f64,
+    },
+    Rule {
+        #[arg(short, long, default_value_t = 1e-2)]
+        high_temp: f64,
+        #[arg(short, long, default_value_t = 1e-5)]
+        low_temp: f64,
+    },
 }
