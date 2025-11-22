@@ -54,7 +54,7 @@ pub trait Neighbor: Sized {
 
     fn generate(
         env: &Self::Env,
-        state: &Self::State,
+        state: &mut Self::State,
         rng: &mut AnnealingRng,
         progress: f64,
     ) -> Option<Self>;
@@ -179,7 +179,7 @@ macro_rules! neighbors {
             fn step(context: &mut $crate::common::annealing::AnnealingContext<Self::Env, Self::State>, neighbor_index: usize) {
                 match neighbor_index {
                     $($variant::NEIGHBOR_INDEX => {
-                        let Some(neighbor) = $variant::generate(context.env, &context.state, &mut context.rng, context.progress) else {
+                        let Some(neighbor) = $variant::generate(context.env, &mut context.state, &mut context.rng, context.progress) else {
                             return;
                         };
                         context.step(neighbor, neighbor_index)
