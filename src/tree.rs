@@ -1,16 +1,14 @@
 use crate::common::geo2d::{Segment, Vec2};
 
-pub const EPS: f64 = 1e-9;
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tree {
     points: [Vec2; Self::POINT_COUNT],
-    /// 枝狩り用
-    rough_points: [Vec2; Self::ROUGH_POINT_COUNT],
-    edge_centers: [Vec2; Self::POINT_COUNT],
+    min_xs: [f64; Self::POINT_COUNT],
+    max_xs: [f64; Self::POINT_COUNT],
+    min_ys: [f64; Self::POINT_COUNT],
+    max_ys: [f64; Self::POINT_COUNT],
     center: Vec2,
     rotation: f64,
-    circumcenter: Vec2,
     min_x: f64,
     max_x: f64,
     min_y: f64,
@@ -19,7 +17,6 @@ pub struct Tree {
 
 impl Tree {
     const POINT_COUNT: usize = 15;
-    const ROUGH_POINT_COUNT: usize = 3;
     const ORIGINAL_POINTS: [Vec2; Self::POINT_COUNT] = [
         Vec2::new(0.0, 0.8),
         Vec2::new(0.125, 0.5),
@@ -37,30 +34,6 @@ impl Tree {
         Vec2::new(-0.0625, 0.5),
         Vec2::new(-0.125, 0.5),
     ];
-    const ORIGINAL_ROUGH_POINTS: [Vec2; Self::ROUGH_POINT_COUNT] = [
-        Vec2::new(0.0, 0.8),
-        Vec2::new(0.4375, -0.2),
-        Vec2::new(-0.4375, -0.2),
-    ];
-    const EDGE_RADIUSES: [f64; Self::POINT_COUNT] = [
-        EPS + 0.1625,
-        EPS + 0.03125,
-        EPS + 0.142658902631417,
-        EPS + 0.05,
-        EPS + 0.176776695296637,
-        EPS + 0.1375,
-        EPS + 0.1,
-        EPS + 0.075,
-        EPS + 0.1,
-        EPS + 0.1375,
-        EPS + 0.176776695296637,
-        EPS + 0.05,
-        EPS + 0.142658902631417,
-        EPS + 0.03125,
-        EPS + 0.1625,
-    ];
-    const ORIGINAL_CIRCUMCENTER: Vec2 = Vec2::new(0.0, 0.2971875);
-    const CIRCUMRADIUS: f64 = 0.5028125 + EPS;
 
     pub fn new(center: Vec2, rotation: f64) -> Self {
         let sin = rotation.sin();
@@ -70,20 +43,22 @@ impl Tree {
             let rotated = Vec2::new(p.x * cos - p.y * sin, p.x * sin + p.y * cos);
             rotated + center
         });
-        let rough_points = Self::ORIGINAL_ROUGH_POINTS.map(|p| {
-            let rotated = Vec2::new(p.x * cos - p.y * sin, p.x * sin + p.y * cos);
-            rotated + center
-        });
-        let mut edge_centers = [Vec2::ZERO; Self::POINT_COUNT];
+
+        let mut min_xs = [0.0; Self::POINT_COUNT];
+        let mut max_xs = [0.0; Self::POINT_COUNT];
+        let mut min_ys = [0.0; Self::POINT_COUNT];
+        let mut max_ys = [0.0; Self::POINT_COUNT];
 
         for i in 0..Self::POINT_COUNT {
-            edge_centers[i] = (points[i] + points[(i + 1) % Self::POINT_COUNT]) * 0.5;
+            let p0 = &points[i];
+            let p1 = &points[(i + 1) % Self::POINT_COUNT];
+
+            min_xs[i] = p0.x.min(p1.x);
+            max_xs[i] = p0.x.max(p1.x);
+            min_ys[i] = p0.y.min(p1.y);
+            max_ys[i] = p0.y.max(p1.y);
         }
 
-        let circumcenter = Vec2::new(
-            Self::ORIGINAL_CIRCUMCENTER.x * cos - Self::ORIGINAL_CIRCUMCENTER.y * sin,
-            Self::ORIGINAL_CIRCUMCENTER.x * sin + Self::ORIGINAL_CIRCUMCENTER.y * cos,
-        ) + center;
         let min_x = points.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
         let max_x = points.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
         let min_y = points.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
@@ -91,11 +66,12 @@ impl Tree {
 
         Self {
             points,
-            rough_points,
-            edge_centers,
+            min_xs,
+            max_xs,
+            min_ys,
+            max_ys,
             center,
             rotation,
-            circumcenter,
             min_x,
             max_x,
             min_y,
@@ -128,60 +104,44 @@ impl Tree {
     }
 
     pub fn collides(&self, other: &Self) -> bool {
-        let dist_sq = self.circumcenter.dist_sq(&other.circumcenter);
-        let radius_sum = Self::CIRCUMRADIUS * 2.0;
-
-        if dist_sq > radius_sum * radius_sum {
-            return false;
-        }
-
-        let mut rough_overlap = false;
-
-        'rough: for i in 0..Self::ROUGH_POINT_COUNT {
-            let p0 = &self.rough_points[i];
-            let p1 = &self.rough_points[(i + 1) % Self::ROUGH_POINT_COUNT];
-            let s0 = Segment::new(*p0, *p1);
-
-            for j in 0..Self::ROUGH_POINT_COUNT {
-                let q0 = &other.rough_points[j];
-                let q1 = &other.rough_points[(j + 1) % Self::ROUGH_POINT_COUNT];
-                let s1 = Segment::new(*q0, *q1);
-
-                if s0.intersects(&s1) {
-                    rough_overlap = true;
-                    break 'rough;
-                }
-            }
-        }
-
-        if !rough_overlap {
+        if self.max_x < other.min_x
+            || self.min_x > other.max_x
+            || self.max_y < other.min_y
+            || self.min_y > other.max_y
+        {
             return false;
         }
 
         for i in 0..Self::POINT_COUNT {
-            let p0 = &self.points[i];
-            let p1 = &self.points[(i + 1) % Self::POINT_COUNT];
-            let c0 = &self.edge_centers[i];
-            let r0 = Self::EDGE_RADIUSES[i];
-            let rr0 = r0 + Self::CIRCUMRADIUS;
+            let min_x0 = self.min_xs[i];
+            let max_x0 = self.max_xs[i];
+            let min_y0 = self.min_ys[i];
+            let max_y0 = self.max_ys[i];
 
-            if rr0 * rr0 < c0.dist_sq(&other.circumcenter) {
+            if min_x0 > other.max_x
+                || max_x0 < other.min_x
+                || min_y0 > other.max_y
+                || max_y0 < other.min_y
+            {
                 continue;
             }
 
+            let p0 = &self.points[i];
+            let p1 = &self.points[(i + 1) % Self::POINT_COUNT];
             let s0 = Segment::new(*p0, *p1);
 
             for j in 0..Self::POINT_COUNT {
-                let q0 = &other.points[j];
-                let q1 = &other.points[(j + 1) % Self::POINT_COUNT];
-                let c1 = &other.edge_centers[j];
-                let r1 = Self::EDGE_RADIUSES[j];
-                let rr1 = r1 + Self::CIRCUMRADIUS;
+                let min_x1 = other.min_xs[j];
+                let max_x1 = other.max_xs[j];
+                let min_y1 = other.min_ys[j];
+                let max_y1 = other.max_ys[j];
 
-                if rr1 * rr1 < c0.dist_sq(&c1) {
+                if min_x1 > max_x0 || max_x1 < min_x0 || min_y1 > max_y0 || max_y1 < min_y0 {
                     continue;
                 }
 
+                let q0 = &other.points[j];
+                let q1 = &other.points[(j + 1) % Self::POINT_COUNT];
                 let s1 = Segment::new(*q0, *q1);
 
                 if s0.intersects(&s1) {
