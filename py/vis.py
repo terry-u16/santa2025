@@ -127,15 +127,47 @@ def initialize_trees(
 def plot_results(
     side_length: Decimal, placed_trees: list[ChristmasTree], num_trees: int
 ):
-    """Plots the arrangement of trees and the bounding square."""
-    _, ax = plt.subplots(figsize=(6, 6))
+    fig, ax = plt.subplots(figsize=(6, 6))
+    plot_single_case(ax, side_length, placed_trees)
+    score = side_length * side_length / num_trees
+
+    plt.title(f"{num_trees} Trees: {score:.8f} (side={side_length:.8f})")
+    plt.show()
+    plt.close(fig)
+
+
+def plot_results_all(df_submission: pd.DataFrame):
+    rows, cols = 10, 20  # 縦10 x 横20
+    fig, axes = plt.subplots(rows, cols, figsize=(cols * 3.0, rows * 3.0))
+    axes = axes.flatten()
+
+    for idx in range(0, 200):
+        ax = axes[idx]
+        id = idx + 1
+        trees, side = initialize_trees(df_submission, id)
+        score = side * side / id
+        plot_single_case(ax, side, trees)
+
+        ax.set_title(f"{id} : {score:.6f} (side={side:.6f})", fontsize=6)
+        print(f"id: {id:03d} | {score:.8f} (side={side:.8f})")
+
+    plt.tight_layout()
+    plt.show()
+    plt.close(fig)
+
+
+def plot_single_case(
+    ax: plt.Axes,
+    side_length: Decimal,
+    placed_trees: list[ChristmasTree],
+):
+    num_trees = len(placed_trees)
     colors = plt.cm.viridis([i / num_trees for i in range(num_trees)])
 
     all_polygons = [t.polygon for t in placed_trees]
     bounds = unary_union(all_polygons).bounds
 
     for i, tree in enumerate(placed_trees):
-        # Rescale for plotting
         x_scaled, y_scaled = tree.polygon.exterior.xy
         x = [Decimal(val) / scale_factor for val in x_scaled]
         y = [Decimal(val) / scale_factor for val in y_scaled]
@@ -174,9 +206,6 @@ def plot_results(
     )
     ax.set_aspect("equal", adjustable="box")
     ax.axis("off")
-    plt.title(f"{num_trees} Trees: {side_length:.12f}")
-    plt.show()
-    plt.close()
 
 
 if __name__ == "__main__":
@@ -185,8 +214,7 @@ if __name__ == "__main__":
         "-i",
         "--id",
         type=int,
-        required=True,
-        help="The number of trees in the problem to visualize (1-200).",
+        help="The number of trees in the problem to visualize (1-200). If not provided, all problems will be visualized.",
     )
     parser.add_argument(
         "-s",
@@ -200,8 +228,13 @@ if __name__ == "__main__":
     submission_path = args.submission
 
     df_submission = pd.read_csv(submission_path)
-    trees, side = initialize_trees(df_submission, id)
-    score = side * side / id
-    print(f"Side for {id} trees: {side:.6f}")
-    print(f"Score for {id} trees: {score:.6f}")
-    plot_results(side, trees, id)
+
+    if args.id is None:
+        plot_results_all(df_submission)
+    else:
+        id = args.id
+        trees, side = initialize_trees(df_submission, id)
+        score = side * side / id
+        print(f"Side for {id} trees: {side:.6f}")
+        print(f"Score for {id} trees: {score:.6f}")
+        plot_results(side, trees, id)
