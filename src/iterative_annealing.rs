@@ -121,7 +121,7 @@ fn solve(id: usize, duration: Duration, trees: Option<Vec<Tree>>, verbose: bool)
         .map(|trees| State::new(&env, trees))
         .unwrap_or_else(|| State::generate(&env, &mut rng));
 
-    let (state, stats) = annealing::run_annealing::<Neighbors, SimdSelector, 16>(
+    let (state, stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
         &env,
         state,
         env.start_temp,

@@ -67,6 +67,8 @@ pub struct State {
     max_x: Vec<AlignedF64>,
     min_y: Vec<AlignedF64>,
     max_y: Vec<AlignedF64>,
+    iter: u64,
+    neigh_scale: f64,
 }
 
 impl State {
@@ -87,12 +89,16 @@ impl State {
             max_y[ii].0[jj] = tree.max_y();
         }
 
+        let scale = env.start_temp;
+
         Self {
             trees,
             min_x,
             max_x,
             min_y,
             max_y,
+            iter: 0,
+            neigh_scale: scale,
         }
     }
 
@@ -192,6 +198,14 @@ impl State {
 
         false
     }
+
+    fn update_neigh_scale_if_needed(&mut self, env: &Env, progress: f64) {
+        self.iter += 1;
+
+        if self.iter % 128 == 0 {
+            self.neigh_scale = env.scale(progress);
+        }
+    }
 }
 
 impl annealing::State for State {
@@ -217,13 +231,13 @@ impl annealing::Neighbor for MoveSingle {
 
     fn generate(
         env: &Self::Env,
-        state: &Self::State,
+        state: &mut Self::State,
         rng: &mut annealing::AnnealingRng,
         progress: f64,
     ) -> Option<Self> {
-        let scale = env.scale(progress);
-        let xy_dist = Normal::new(0.0, scale).unwrap();
-        let theta_dist = Normal::new(0.0, PI * scale).unwrap();
+        state.update_neigh_scale_if_needed(env, progress);
+        let xy_dist = Normal::new(0.0, state.neigh_scale).unwrap();
+        let theta_dist = Normal::new(0.0, PI * state.neigh_scale).unwrap();
 
         let dx = xy_dist.sample(rng);
         let dy = xy_dist.sample(rng);
@@ -298,12 +312,12 @@ impl annealing::Neighbor for MoveAll {
 
     fn generate(
         env: &Self::Env,
-        state: &Self::State,
+        state: &mut Self::State,
         rng: &mut annealing::AnnealingRng,
         progress: f64,
     ) -> Option<Self> {
-        let scale = env.scale(progress);
-        let theta_dist = Normal::new(0.0, PI * scale).unwrap();
+        state.update_neigh_scale_if_needed(env, progress);
+        let theta_dist = Normal::new(0.0, PI * state.neigh_scale).unwrap();
 
         // 中心を原点に移動
         // 遠いところに行って欲しくないため
