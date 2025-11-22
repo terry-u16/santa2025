@@ -54,7 +54,7 @@ fn run_single(loaded_trees: &Vec<Vec<Tree>>) -> anyhow::Result<Vec<Vec<Tree>>> {
     let num_threads = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4);
-    let tasks = (1..=200).collect_vec();
+    let tasks = (25..=200).collect_vec();
     let tasks = Arc::new(Mutex::new(tasks));
 
     let mut handles = Vec::new();
@@ -81,7 +81,7 @@ fn run_single(loaded_trees: &Vec<Vec<Tree>>) -> anyhow::Result<Vec<Vec<Tree>>> {
                         let ts = generate_initial_solution(id, &mut rng());
                         let ts = solve(
                             id,
-                            std::time::Duration::from_secs(id as u64 * 2),
+                            std::time::Duration::from_secs(id as u64 * 10),
                             Some(ts),
                             false,
                         );
