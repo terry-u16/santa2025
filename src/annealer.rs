@@ -7,7 +7,6 @@ use crate::{
 };
 use ac_library::Monoid;
 use ac_library::Segtree;
-use primitive_types::U256;
 use rand::Rng;
 use rand_distr::Distribution as _;
 use rand_distr::Normal;
@@ -50,9 +49,6 @@ pub struct Env {
 }
 
 impl Env {
-    const FLAG_MATRIX_SIZE: usize = 31;
-    const OFFSET: f64 = 15.0;
-
     pub fn new(n: usize, start_temp: f64, end_temp: f64) -> Self {
         Self {
             n,
@@ -80,7 +76,6 @@ pub struct State {
     min_y_segtree: Segtree<Min>,
     max_y_segtree: Segtree<Max>,
     sum_penalty_segtree: Segtree<Additive>,
-    flags: [[U256; Env::FLAG_MATRIX_SIZE]; Env::FLAG_MATRIX_SIZE],
 }
 
 impl State {
@@ -92,7 +87,6 @@ impl State {
         let mut min_y_segtree = Segtree::new(n);
         let mut max_y_segtree = Segtree::new(n);
         let mut sum_penalty_segtree = Segtree::new(n);
-        let mut flags = [[U256::zero(); Env::FLAG_MATRIX_SIZE]; Env::FLAG_MATRIX_SIZE];
 
         for (i, tree) in trees.iter().enumerate() {
             min_x_segtree.set(i, tree.min_x());
@@ -100,17 +94,6 @@ impl State {
             min_y_segtree.set(i, tree.min_y());
             max_y_segtree.set(i, tree.max_y());
             sum_penalty_segtree.set(i, env.far_penalty(tree));
-
-            let min_x = (tree.min_x() + Env::OFFSET) as usize;
-            let max_x = (tree.max_x() + Env::OFFSET) as usize;
-            let min_y = (tree.min_y() + Env::OFFSET) as usize;
-            let max_y = (tree.max_y() + Env::OFFSET) as usize;
-
-            for x in min_x..=max_x {
-                for y in min_y..=max_y {
-                    flags[x][y] |= U256::one() << i;
-                }
-            }
         }
 
         Self {
@@ -120,7 +103,6 @@ impl State {
             min_y_segtree,
             max_y_segtree,
             sum_penalty_segtree,
-            flags,
         }
     }
 
@@ -210,32 +192,8 @@ impl annealing::Neighbor for MoveSingle {
 
         let new_tree = Tree::new(new_center, new_rotation);
 
-        let min_x = (new_tree.min_x() + Env::OFFSET) as usize;
-        let max_x = (new_tree.max_x() + Env::OFFSET) as usize;
-        let min_y = (new_tree.min_y() + Env::OFFSET) as usize;
-        let max_y = (new_tree.max_y() + Env::OFFSET) as usize;
-
-        if min_x >= Env::FLAG_MATRIX_SIZE
-            || max_x >= Env::FLAG_MATRIX_SIZE
-            || min_y >= Env::FLAG_MATRIX_SIZE
-            || max_y >= Env::FLAG_MATRIX_SIZE
-        {
-            return None;
-        }
-
-        let mut flag = U256::zero();
-
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                flag |= state.flags[x][y];
-            }
-        }
-
-        while flag > U256::zero() {
-            let other_index = flag.trailing_zeros() as usize;
-            flag ^= U256::one() << other_index;
-
-            if other_index != tree_index && state.trees[other_index].collides(&new_tree) {
+        for i in 0..env.n {
+            if i != tree_index && new_tree.collides(&state.trees[i]) {
                 return None;
             }
         }
@@ -266,28 +224,6 @@ impl annealing::Neighbor for MoveSingle {
     }
 
     fn postprocess(self, _env: &Self::Env, state: &mut Self::State) {
-        let min_x = (self.old_tree.min_x() + Env::OFFSET) as usize;
-        let max_x = (self.old_tree.max_x() + Env::OFFSET) as usize;
-        let min_y = (self.old_tree.min_y() + Env::OFFSET) as usize;
-        let max_y = (self.old_tree.max_y() + Env::OFFSET) as usize;
-
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                state.flags[x][y] &= !(U256::one() << self.tree_index);
-            }
-        }
-
-        let min_x = (self.new_tree.min_x() + Env::OFFSET) as usize;
-        let max_x = (self.new_tree.max_x() + Env::OFFSET) as usize;
-        let min_y = (self.new_tree.min_y() + Env::OFFSET) as usize;
-        let max_y = (self.new_tree.max_y() + Env::OFFSET) as usize;
-
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                state.flags[x][y] |= U256::one() << self.tree_index;
-            }
-        }
-
         state.trees[self.tree_index] = self.new_tree;
     }
 
