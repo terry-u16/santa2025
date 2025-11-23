@@ -169,11 +169,24 @@ fn solve(
 }
 
 fn generate_initial_solution(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
-    if rng.random_bool(0.5) {
-        gen_tree_rowwise(id, rng)
-    } else {
-        gen_tree_colwise(id, rng)
+    // ランダムにK個作って良い方を選ぶ
+    const CANDIDATE_COUNT: usize = 3;
+    let mut candidates = vec![];
+
+    for _ in 0..CANDIDATE_COUNT {
+        let trees = if rng.random_bool(0.5) {
+            gen_tree_rowwise(id, rng)
+        } else {
+            gen_tree_colwise(id, rng)
+        };
+
+        candidates.push(trees);
     }
+
+    candidates
+        .into_iter()
+        .min_by_key(|ts| OrderedFloat(annealer::calc_score(ts)))
+        .unwrap()
 }
 
 const X_OFFSET: f64 = 0.7;
