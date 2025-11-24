@@ -172,6 +172,62 @@ pub fn binary_search<T: PrimInt>(ok: T, ng: T, f: impl Fn(T) -> bool) -> T {
     ok
 }
 
+/// 実数の二分探索を行う
+///
+/// # Examples
+///
+/// ```
+/// use cp_lib_rs::util::binary_search_f64;
+///
+/// let result = binary_search_f64(0.0, 10.0, |x| x * x <= 5.0, 1e-6);
+/// assert!((result - 2.2360679775).abs() < 1e-6);
+/// ```
+pub fn binary_search_f64(ok: f64, ng: f64, f: impl Fn(f64) -> bool, error: f64) -> f64 {
+    let mut ok = ok;
+    let mut ng = ng;
+
+    while (ok - ng).abs() > error {
+        let mid = (ok + ng) / 2.0;
+
+        if f(mid) {
+            ok = mid;
+        } else {
+            ng = mid;
+        }
+    }
+
+    ok
+}
+
+/// 実数の三分探索を行う（小さいほど良い）
+///
+/// # Examples
+///
+/// ```
+/// use cp_lib_rs::util::ternary_search;
+/// let result = ternary_search(0.0, 10.0, |x| (x - 3.0) * (x - 3.0), 1e-6);
+/// assert!((result - 3.0).abs() < 1e-6);
+/// ```
+pub fn ternary_search_f64<F>(mut left: f64, mut right: f64, f: F, error: f64) -> f64
+where
+    F: Fn(f64) -> f64,
+{
+    assert!(left < right);
+
+    while right - left > error {
+        let mid1 = (2.0 * left + right) / 3.0;
+        let mid2 = (left + 2.0 * right) / 3.0;
+
+        if f(mid1) < f(mid2) {
+            right = mid2;
+        } else {
+            left = mid1;
+        }
+    }
+
+    (left + right) / 2.0
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
@@ -180,5 +236,17 @@ mod test {
     fn binary_search_test() {
         assert_eq!(binary_search(0, 10, |x| x * x <= 5), 2);
         assert_eq!(binary_search(10, 0, |x| x * x >= 5), 3);
+    }
+
+    #[test]
+    fn binary_search_f64_test() {
+        let result = binary_search_f64(0.0, 10.0, |x| x * x <= 5.0, 1e-6);
+        assert!((result - 2.2360679775).abs() < 1e-6);
+    }
+
+    #[test]
+    fn ternary_search_test() {
+        let result = ternary_search_f64(0.0, 10.0, |x| (x - 3.0) * (x - 3.0), 1e-6);
+        assert!((result - 3.0).abs() < 1e-6);
     }
 }

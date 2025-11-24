@@ -4,6 +4,7 @@ mod io;
 mod iterative_annealing;
 mod rule_based_init_solution;
 mod tree;
+mod tile_pattern;
 
 use clap::{Parser as _, Subcommand};
 
