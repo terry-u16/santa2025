@@ -122,19 +122,17 @@ impl SolutionUpdater {
                             .unwrap();
 
                         if score < *best_score {
-                            *best_score = score;
                             println!(
                                 "{}",
                                 format!(
                                     "[{}] id: {:0>3} | {:.5} -> {:.5} (improved!)",
-                                    datetime,
-                                    cand.id,
-                                    best_scores[cand.id - 1],
-                                    score
+                                    datetime, cand.id, *best_score, score
                                 )
                                 .green()
                                 .bold()
                             );
+
+                            *best_score = score;
 
                             let temp_file =
                                 NamedTempFile::new().expect("failed to create temp file");
