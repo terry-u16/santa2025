@@ -1,59 +1,30 @@
 use crate::annealer::{self, Env, Neighbors, State};
 use crate::common::annealing::SimdSelector;
+use crate::io::{Candidate, DATETIME_FORMAT};
 use crate::tile_pattern::{Pos, Tile};
 use crate::{common::annealing, tree::Tree};
 use crate::{io, tile_pattern};
-use anyhow::Context as _;
 use itertools::Itertools as _;
 use ordered_float::OrderedFloat;
 use rand::{Rng, SeedableRng, rng};
 use rand_pcg::Pcg64Dxsm;
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 pub fn run(high_temp: f64, low_temp: f64) -> anyhow::Result<()> {
-    const PATH: &str = "data/submission.csv";
-    const TEMP_PATH: &str = "data/submission_temp.csv";
+    let updater = io::SolutionUpdater::new(io::SUBMISSION_PATH)?;
 
     loop {
-        let now = time::OffsetDateTime::now_local().unwrap();
-        println!("[{}] Start solving...", now);
-        let loaded_trees = io::load(PATH).context("Failed to load trees")?;
-        println!("Initial score: {}", annealer::calc_score_all(&loaded_trees));
-
-        for i in 0..200 {
-            println!(
-                "id: {:0>3} | {:.5}",
-                i + 1,
-                annealer::calc_score(&loaded_trees[i])
-            );
-        }
-
-        let trees = run_single(&loaded_trees, high_temp, low_temp)?;
-
-        println!("Final score: {}", annealer::calc_score_all(&trees));
-
-        io::save(TEMP_PATH, &trees).context("Failed to save trees")?;
-
-        let status = Command::new("uv")
-            .args(&["run", "py/metric.py", "-f", TEMP_PATH])
-            .status()?;
-
-        if status.success() {
-            std::fs::rename(TEMP_PATH, PATH).context("Failed to rename temp file")?;
-        } else {
-            std::fs::remove_file(TEMP_PATH).context("Failed to remove temp file")?;
-            println!("Overlapping detected, not updating the submission file.");
-        }
+        let datetime = time::OffsetDateTime::now_local()
+            .unwrap()
+            .format(DATETIME_FORMAT)
+            .unwrap();
+        println!("[{}] Start solving...", datetime);
+        run_single(&updater, high_temp, low_temp)?;
     }
 }
 
-fn run_single(
-    loaded_trees: &Vec<Vec<Tree>>,
-    high_temp: f64,
-    low_temp: f64,
-) -> anyhow::Result<Vec<Vec<Tree>>> {
+fn run_single(updator: &io::SolutionUpdater, high_temp: f64, low_temp: f64) -> anyhow::Result<()> {
     let num_threads = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4);
@@ -62,12 +33,9 @@ fn run_single(
 
     let mut handles = Vec::new();
 
-    let results: Arc<Mutex<Vec<Vec<Tree>>>> = Arc::new(Mutex::new(loaded_trees.clone()));
-
     for _ in 0..num_threads {
         let tasks = Arc::clone(&tasks);
-        let results = Arc::clone(&results);
-        let loaded_trees = loaded_trees.clone();
+        let tx = updator.sender();
 
         let handle = std::thread::spawn(move || {
             loop {
@@ -79,8 +47,6 @@ fn run_single(
 
                 match task_opt {
                     Some(id) => {
-                        let original_ts = &loaded_trees[id - 1];
-
                         let ts = generate_initial_solution(id, &mut rng());
                         let ts = solve(
                             id,
@@ -91,22 +57,9 @@ fn run_single(
                             false,
                         );
 
-                        let initial_score = annealer::calc_score(original_ts);
-                        let final_score = annealer::calc_score(&ts);
-
-                        if initial_score > final_score {
-                            eprintln!(
-                                "id: {:0>3} | {:.5} -> {:.5} updated!",
-                                id, initial_score, final_score
-                            );
-                            let mut res = results.lock().unwrap();
-                            res[id - 1] = ts;
-                        } else {
-                            eprintln!(
-                                "id: {:0>3} | {:.5} -> {:.5}",
-                                id, initial_score, final_score
-                            );
-                        }
+                        let cand = Candidate::new(id, ts);
+                        tx.send(io::Message::Update(cand))
+                            .expect("Failed to send candidate to updater");
                     }
                     None => {
                         break;
@@ -123,13 +76,7 @@ fn run_single(
         h.join().unwrap();
     }
 
-    let mut trees = Arc::try_unwrap(results)
-        .expect("still has Arc clones")
-        .into_inner()
-        .unwrap();
-    trees.sort_unstable_by_key(|ts| ts.len());
-
-    Ok(trees)
+    Ok(())
 }
 
 fn solve(

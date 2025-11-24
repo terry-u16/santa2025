@@ -19,16 +19,6 @@ pub fn calc_score(trees: &Vec<Tree>) -> f64 {
     score
 }
 
-pub fn calc_score_all(trees: &[Vec<Tree>]) -> f64 {
-    let mut total_score = 0.0;
-
-    for trees in trees.iter() {
-        total_score += calc_score(trees);
-    }
-
-    total_score
-}
-
 neighbors! {
     Neighbors,
     Env,

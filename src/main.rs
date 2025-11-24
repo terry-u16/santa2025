@@ -3,8 +3,8 @@ mod common;
 mod io;
 mod iterative_annealing;
 mod rule_based_init_solution;
-mod tree;
 mod tile_pattern;
+mod tree;
 
 use clap::{Parser as _, Subcommand};
 
@@ -12,7 +12,7 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Iterative {
+        Commands::Iter {
             high_temp,
             low_temp,
         } => iterative_annealing::run(high_temp, low_temp),
@@ -32,7 +32,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    Iterative {
+    Iter {
         #[arg(short, long, default_value_t = 1e-2)]
         high_temp: f64,
         #[arg(short, long, default_value_t = 1e-5)]
