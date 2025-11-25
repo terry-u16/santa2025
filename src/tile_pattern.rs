@@ -6,7 +6,7 @@ use crate::{
     },
     tree::Tree,
 };
-use std::f64::consts::{FRAC_PI_2, PI};
+use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
 const EPS: f64 = 1e-6;
 
@@ -18,7 +18,7 @@ pub fn calc_best_config(tiles: &[Tile]) -> TileConfig {
 
     let mut theta = 0.0;
 
-    while theta < FRAC_PI_2 {
+    while theta < FRAC_PI_4 {
         let config = TileConfig::from_theta(theta);
         let score = calc_score(tiles, config);
 
@@ -84,24 +84,24 @@ fn calc_score(tiles: &[Tile], config: TileConfig) -> f64 {
     let trees = tile_trees(tiles, &config);
     let min_x = trees
         .iter()
-        .map(|t| t.center().x)
+        .map(|t| t.min_x())
         .fold(f64::INFINITY, |a, b| a.min(b));
     let max_x = trees
         .iter()
-        .map(|t| t.center().x)
+        .map(|t| t.max_x())
         .fold(f64::NEG_INFINITY, |a, b| a.max(b));
     let min_y = trees
         .iter()
-        .map(|t| t.center().y)
+        .map(|t| t.min_y())
         .fold(f64::INFINITY, |a, b| a.min(b));
     let max_y = trees
         .iter()
-        .map(|t| t.center().y)
+        .map(|t| t.max_y())
         .fold(f64::NEG_INFINITY, |a, b| a.max(b));
     let width = max_x - min_x;
     let height = max_y - min_y;
     let length = width.max(height);
-    let score = length * length;
+    let score = length * length / (tiles.len() as f64);
     score
 }
 
@@ -109,17 +109,20 @@ fn calc_x_half_offset(theta: f64) -> f64 {
     assert!(0.0 <= theta && theta <= std::f64::consts::FRAC_PI_2);
     let sin = theta.sin();
     let cos = theta.cos();
-    -0.15 * cos + 0.2 * sin
+    0.15 * cos + 0.2 * sin + EPS
 }
 
 fn calc_y_half_offset(theta: f64, x_half_offset: f64) -> f64 {
     let tree0 = Tree::new(Vec2::ZERO, theta);
+    let sin = theta.sin();
+    let cos = theta.cos();
     let y = binary_search_f64(
         2.0,
         0.0,
         |y| {
             let tree1 = Tree::new(Vec2::new(x_half_offset, y), theta + PI);
-            !tree0.collides(&tree1)
+            let tree2 = Tree::new(Vec2::new(0.0, -0.15 * sin + 0.2 * cos + y), theta);
+            !tree0.collides(&tree1) && !tree0.collides(&tree2)
         },
         EPS,
     );
@@ -150,21 +153,10 @@ fn calc_x_offset(theta: f64, x_half_offset: f64, y_half_offset: f64, y_offset: f
     x
 }
 
-fn calc_y_offset(theta: f64, x_half_offset: f64, y_half_offset: f64) -> f64 {
-    let trees = [
-        Tree::new(Vec2::ZERO, theta),
-        Tree::new(Vec2::new(x_half_offset, y_half_offset), theta + PI),
-    ];
-    let y = binary_search_f64(
-        3.0,
-        0.0,
-        |y| {
-            let tree2 = Tree::new(Vec2::new(0.0, y), theta);
-            !trees.iter().any(|t| t.collides(&tree2))
-        },
-        EPS,
-    );
-    y
+fn calc_y_offset(theta: f64, y_half_offset: f64) -> f64 {
+    let sin = theta.sin();
+    let cos = theta.cos();
+    -0.15 * sin + 0.2 * cos + y_half_offset
 }
 
 /// タイルの敷き詰め設定
@@ -181,7 +173,7 @@ impl TileConfig {
     fn from_theta(theta: f64) -> Self {
         let x_half_offset = calc_x_half_offset(theta);
         let y_half_offset = calc_y_half_offset(theta, x_half_offset);
-        let y_offset = calc_y_offset(theta, x_half_offset, y_half_offset);
+        let y_offset = calc_y_offset(theta, y_half_offset);
         let x_offset = calc_x_offset(theta, x_half_offset, y_half_offset, y_offset);
 
         Self {
