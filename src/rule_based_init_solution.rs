@@ -117,7 +117,7 @@ fn solve(
 }
 
 fn generate_initial_solution(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
-    if (id == 1 || rng.random_bool(0.5)) {
+    if id == 1 || rng.random_bool(0.5) {
         generate_initial_solution_single_block(id, rng)
     } else {
         multi::generate_initial_solution_multi_block(id, rng)
@@ -241,9 +241,9 @@ fn gen_tree_colwise(
             }
 
             if col % 2 == 0 {
-                tiles.push(Tile::Ordinal(Pos::new(col, row)));
+                tiles.push(Tile::Ordinal(Pos::new(col / 2, row)));
             } else {
-                tiles.push(Tile::Rotated(Pos::new(col, row)));
+                tiles.push(Tile::Rotated(Pos::new(col / 2, row)));
             }
 
             remaining -= 1;
