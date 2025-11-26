@@ -169,6 +169,10 @@ impl Tree {
         self.max_y
     }
 
+    pub fn maybe_collides_scalar(&self, min_x: f64, max_x: f64, min_y: f64, max_y: f64) -> bool {
+        !(self.min_x > max_x || self.max_x < min_x || self.min_y > max_y || self.max_y < min_y)
+    }
+
     pub fn maybe_collides(
         &self,
         min_x: &AlignedF64,

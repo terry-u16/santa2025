@@ -1,3 +1,5 @@
+mod multi;
+
 use crate::annealer::{self, Env, Neighbors, State};
 use crate::common::annealing::SimdSelector;
 use crate::io::{Candidate, DATETIME_FORMAT};
@@ -115,34 +117,51 @@ fn solve(
 }
 
 fn generate_initial_solution(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
+    if (id == 1 || rng.random_bool(0.5)) {
+        generate_initial_solution_single_block(id, rng)
+    } else {
+        multi::generate_initial_solution_multi_block(id, rng)
+    }
+}
+
+fn generate_initial_solution_single_block(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
     // ランダムにK個作って良い方を選ぶ
     const CANDIDATE_COUNT: usize = 3;
     let mut candidates = vec![];
 
     for _ in 0..CANDIDATE_COUNT {
         let trees = if rng.random_bool(0.5) {
-            gen_tree_rowwise(id, rng)
+            gen_tree_rowwise(id, None, None, rng)
         } else {
-            gen_tree_colwise(id, rng)
+            gen_tree_colwise(id, None, None, rng)
         };
 
-        candidates.push(trees);
+        let score = annealer::calc_score(&trees);
+        candidates.push((trees, score));
     }
 
     candidates
         .into_iter()
-        .min_by_key(|ts| OrderedFloat(annealer::calc_score(ts)))
+        .min_by_key(|(_, score)| OrderedFloat(*score))
         .unwrap()
+        .0
 }
 
-fn gen_tree_rowwise(count: usize, rng: &mut impl Rng) -> Vec<Tree> {
-    let col_lower = (((count as f64).sqrt() * 0.9).round() as usize - 1).max(1);
-    let col_upper = col_lower + 2;
-    let col_len_even = rng.random_range(col_lower..=col_upper);
-    let col_len_odd = if rng.random_bool(0.8) {
-        col_len_even
-    } else {
+fn gen_tree_rowwise(
+    count: usize,
+    col_len_even: Option<usize>,
+    decrement_col_len_odd: Option<bool>,
+    rng: &mut impl Rng,
+) -> Vec<Tree> {
+    let col_len_even = col_len_even.unwrap_or_else(|| {
+        let col_lower = (((count as f64).sqrt() * 0.9).round() as usize - 1).max(1);
+        let col_upper = col_lower + 2;
+        rng.random_range(col_lower..=col_upper)
+    });
+    let col_len_odd = if decrement_col_len_odd.unwrap_or_else(|| rng.random_bool(0.2)) {
         (col_len_even - 1).max(1)
+    } else {
+        col_len_even
     };
 
     let mut remaining = count;
@@ -186,15 +205,21 @@ fn gen_tree_rowwise(count: usize, rng: &mut impl Rng) -> Vec<Tree> {
     unreachable!();
 }
 
-fn gen_tree_colwise(count: usize, rng: &mut impl Rng) -> Vec<Tree> {
-    let row_lower = (((count as f64).sqrt() * 0.6).round() as usize - 1).max(1);
-    let row_upper = row_lower + 2;
-
-    let row_len_even = rng.random_range(row_lower..=row_upper);
-    let row_len_odd = if rng.random_bool(0.8) {
-        row_len_even
-    } else {
+fn gen_tree_colwise(
+    count: usize,
+    row_len_even: Option<usize>,
+    decrement_row_len_odd: Option<bool>,
+    rng: &mut impl Rng,
+) -> Vec<Tree> {
+    let row_len_even = row_len_even.unwrap_or_else(|| {
+        let row_lower = (((count as f64).sqrt() * 0.6).round() as usize - 1).max(1);
+        let row_upper = row_lower + 2;
+        rng.random_range(row_lower..=row_upper)
+    });
+    let row_len_odd = if decrement_row_len_odd.unwrap_or_else(|| rng.random_bool(0.2)) {
         (row_len_even - 1).max(1)
+    } else {
+        row_len_even
     };
 
     let mut remaining = count;

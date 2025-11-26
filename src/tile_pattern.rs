@@ -80,7 +80,7 @@ pub fn tile_trees(tiles: &[Tile], config: &TileConfig) -> Vec<Tree> {
     trees
 }
 
-fn calc_score(tiles: &[Tile], config: TileConfig) -> f64 {
+pub fn calc_score(tiles: &[Tile], config: TileConfig) -> f64 {
     let trees = tile_trees(tiles, &config);
     let min_x = trees
         .iter()
@@ -170,7 +170,7 @@ pub struct TileConfig {
 }
 
 impl TileConfig {
-    fn from_theta(theta: f64) -> Self {
+    pub fn from_theta(theta: f64) -> Self {
         let x_half_offset = calc_x_half_offset(theta);
         let y_half_offset = calc_y_half_offset(theta, x_half_offset);
         let y_offset = calc_y_offset(theta, y_half_offset);
@@ -185,7 +185,7 @@ impl TileConfig {
         }
     }
 
-    fn place_tree(&self, tile: &Tile) -> Tree {
+    pub fn place_tree(&self, tile: &Tile) -> Tree {
         match tile {
             Tile::Ordinal(pos) => {
                 let x = pos.x as f64 * self.x_offset;
