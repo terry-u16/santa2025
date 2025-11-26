@@ -7,7 +7,7 @@ use crate::{
 use itertools::Itertools as _;
 use ordered_float::OrderedFloat;
 use rand::Rng;
-use std::f64::consts::FRAC_PI_2;
+use std::{collections::BinaryHeap, f64::consts::FRAC_PI_2};
 
 const EPS: f64 = 1e-6;
 
@@ -16,7 +16,7 @@ const BEST_THETA: f64 = 0.229629877519389;
 
 pub(super) fn generate_initial_solution_multi_block(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
     const CANDIDATE_COUNT: usize = 10;
-    let mut candidates = vec![];
+    let mut candidates = BinaryHeap::new();
 
     for count0 in 1..id {
         let count1 = id - count0;
@@ -143,16 +143,51 @@ pub(super) fn generate_initial_solution_multi_block(id: usize, rng: &mut impl Rn
 
                         let score = annealer::calc_score(&trees);
 
-                        candidates.push((trees, score, rng.random::<u32>()));
+                        candidates.push(HeapEntry {
+                            trees,
+                            score,
+                            rand: rng.random::<u32>(),
+                        });
+
+                        if candidates.len() > CANDIDATE_COUNT {
+                            candidates.pop();
+                        }
                     }
                 }
             }
         }
     }
 
-    candidates.sort_unstable_by_key(|&(_, score, rand)| (OrderedFloat(score), rand));
-    candidates.truncate(CANDIDATE_COUNT);
-    candidates[rng.random_range(0..candidates.len())].0.clone()
+    let candidates = candidates.into_sorted_vec();
+    candidates[rng.random_range(0..candidates.len())]
+        .trees
+        .clone()
+}
+
+struct HeapEntry {
+    score: f64,
+    rand: u32,
+    trees: Vec<Tree>,
+}
+
+impl PartialEq for HeapEntry {
+    fn eq(&self, other: &Self) -> bool {
+        (self.score, self.rand) == (other.score, other.rand)
+    }
+}
+
+impl Eq for HeapEntry {}
+
+impl PartialOrd for HeapEntry {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some((OrderedFloat(self.score), self.rand).cmp(&(OrderedFloat(other.score), other.rand)))
+    }
+}
+
+impl Ord for HeapEntry {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        (OrderedFloat(self.score), self.rand).cmp(&(OrderedFloat(other.score), other.rand))
+    }
 }
 
 fn gen_tree_rowwise(
