@@ -1,5 +1,6 @@
 mod annealer;
 mod common;
+mod debug;
 mod io;
 mod iterative_annealing;
 mod rule_based_init_solution;
@@ -20,6 +21,7 @@ fn main() -> anyhow::Result<()> {
             high_temp,
             low_temp,
         } => rule_based_init_solution::run(high_temp, low_temp),
+        Commands::Debug => debug::run_debug(),
     }
 }
 
@@ -44,4 +46,5 @@ enum Commands {
         #[arg(short, long, default_value_t = 1e-5)]
         low_temp: f64,
     },
+    Debug,
 }

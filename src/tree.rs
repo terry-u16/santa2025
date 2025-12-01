@@ -52,6 +52,8 @@ impl Tree {
         AlignedF64([0.0, 0.0, 0.25, 0.25]),
         AlignedF64([0.5, 0.5, 0.8, f64::NAN]),
     ];
+    pub const CENTROID: Vec2 = Vec2::new(0.0, 5197.0 / 23580.0);
+    pub const AREA: f64 = 0.245625;
 
     pub fn new(center: Vec2, rotation: f64) -> Self {
         unsafe { Self::new_inner(center, rotation) }
@@ -60,8 +62,9 @@ impl Tree {
     #[target_feature(enable = "avx,avx2")]
     unsafe fn new_inner(center: Vec2, rotation: f64) -> Self {
         unsafe {
-            let sin = _mm256_set1_pd(rotation.sin());
-            let cos = _mm256_set1_pd(rotation.cos());
+            let (sin, cos) = rotation.sin_cos();
+            let sin = _mm256_set1_pd(sin);
+            let cos = _mm256_set1_pd(cos);
             let shift_x = _mm256_set1_pd(center.x);
             let shift_y = _mm256_set1_pd(center.y);
 

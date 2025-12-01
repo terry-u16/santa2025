@@ -1,3 +1,5 @@
+pub mod loose_and_tighten;
+
 use crate::common::random::RandExtension;
 use crate::common::simd::AlignedF64;
 use crate::neighbors;

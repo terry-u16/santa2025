@@ -53,6 +53,11 @@ impl Vec2 {
     pub fn cross(&self, p: &Self) -> f64 {
         (self.x * p.y) - (self.y * p.x)
     }
+
+    pub fn rotate(&self, angle: f64) -> Self {
+        let (sin, cos) = angle.sin_cos();
+        Self::new(self.x * cos - self.y * sin, self.x * sin + self.y * cos)
+    }
 }
 
 impl Display for Vec2 {
