@@ -2,7 +2,7 @@ use std::process::Command;
 
 use rand::SeedableRng;
 use rand_pcg::Pcg64Mcg;
-use tempfile::{NamedTempFile};
+use tempfile::NamedTempFile;
 
 use crate::{
     annealer,
@@ -14,7 +14,7 @@ pub fn run_debug() -> anyhow::Result<()> {
     let mut trees = io::load(SUBMISSION_PATH)?;
 
     let mut rng = Pcg64Mcg::from_os_rng();
-    let new_trees = annealer::loose_and_tighten::run(&trees[id - 1], &mut rng);
+    let new_trees = annealer::loose_and_tighten::run(&trees[id - 1], &mut rng)?;
     trees[id - 1] = new_trees;
 
     let temp_file = NamedTempFile::new()?;

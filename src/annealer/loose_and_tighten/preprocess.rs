@@ -24,13 +24,7 @@ pub(super) fn gen_square(trees: &[Tree]) -> Square {
     let center_y = (min_y + max_y) / 2.0;
     let l0 = (max_x - min_x).max(max_y - min_y);
 
-    // 木K本分の余裕をさらに持たせる
-    let k = (trees.len() as f64).sqrt();
-    let area = l0 * l0 + Tree::AREA * k;
-    let l1 = area.sqrt();
-    eprintln!("L: {} -> {}", l0, l1);
-
-    Square::new(Vec2::new(center_x, center_y), l1)
+    Square::new(Vec2::new(center_x, center_y), l0)
 }
 
 pub(super) fn select_target_point(square: &Square, rng: &mut impl Rng) -> Vec2 {
@@ -54,11 +48,11 @@ pub(super) fn select_target_point(square: &Square, rng: &mut impl Rng) -> Vec2 {
     }
 }
 
-pub(super) fn choose_trees_to_remove(
-    trees: &[Tree],
-    target_point: &Vec2,
-    rng: &mut impl Rng,
-) -> [usize; 2] {
+pub(super) fn scale_square(square: &Square) -> Square {
+    square.scale(1.05)
+}
+
+pub(super) fn choose_trees_to_remove(trees: &[Tree], target_point: &Vec2) -> [usize; 2] {
     let dists_sq = trees
         .iter()
         .map(|t| {
