@@ -5,7 +5,7 @@ use std::arch::x86_64::{
 
 use crate::common::{
     geo2d::{Segment, Vec2},
-    simd::AlignedF64,
+    simd::{AVX2_F64_W, AlignedF64},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -54,6 +54,22 @@ impl Tree {
     ];
     pub const CENTROID: Vec2 = Vec2::new(0.0, 5197.0 / 23580.0);
     pub const AREA: f64 = 0.245625;
+    pub const NONE: Self = Self {
+        points_x: [AlignedF64([f64::NAN; AVX2_F64_W]); Self::POINT_SIMD_COUNT],
+        points_y: [AlignedF64([f64::NAN; AVX2_F64_W]); Self::POINT_SIMD_COUNT],
+        points_x_shifted: [AlignedF64([f64::NAN; AVX2_F64_W]); Self::POINT_SIMD_COUNT],
+        points_y_shifted: [AlignedF64([f64::NAN; AVX2_F64_W]); Self::POINT_SIMD_COUNT],
+        min_xs: [AlignedF64([f64::NAN; AVX2_F64_W]); Self::POINT_SIMD_COUNT],
+        max_xs: [AlignedF64([f64::NAN; AVX2_F64_W]); Self::POINT_SIMD_COUNT],
+        min_ys: [AlignedF64([f64::NAN; AVX2_F64_W]); Self::POINT_SIMD_COUNT],
+        max_ys: [AlignedF64([f64::NAN; AVX2_F64_W]); Self::POINT_SIMD_COUNT],
+        center: Vec2::new(f64::NAN, f64::NAN),
+        rotation: f64::NAN,
+        min_x: f64::NAN,
+        max_x: f64::NAN,
+        min_y: f64::NAN,
+        max_y: f64::NAN,
+    };
 
     pub fn new(center: Vec2, rotation: f64) -> Self {
         unsafe { Self::new_inner(center, rotation) }
@@ -170,6 +186,10 @@ impl Tree {
 
     pub fn max_y(&self) -> f64 {
         self.max_y
+    }
+
+    pub fn calc_centroid(&self) -> Vec2 {
+        self.center + Self::CENTROID.rotate(self.rotation)
     }
 
     pub fn maybe_collides_scalar(&self, min_x: f64, max_x: f64, min_y: f64, max_y: f64) -> bool {

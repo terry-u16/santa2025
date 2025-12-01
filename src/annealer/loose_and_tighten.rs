@@ -1,3 +1,4 @@
+mod loose;
 mod preprocess;
 use crate::{common::geo2d::Vec2, tree::Tree};
 use rand::Rng;
@@ -11,11 +12,7 @@ pub fn run(trees: &[Tree], rng: &mut impl Rng) -> Vec<Tree> {
         (target_point - Vec2::new(square.min_x, square.min_y)) / (square.half_l * 2.0)
     );
 
-    let mut trees = trees.to_vec();
-    trees.remove(trees_to_remove[1]);
-    trees.remove(trees_to_remove[0]);
-
-    trees
+    loose::run(&trees, square, target_point, trees_to_remove, rng)
 }
 
 #[derive(Debug, Clone, Copy)]

@@ -22,13 +22,15 @@ pub(super) fn gen_square(trees: &[Tree]) -> Square {
 
     let center_x = (min_x + max_x) / 2.0;
     let center_y = (min_y + max_y) / 2.0;
-    let l = (max_x - min_x).max(max_y - min_y);
+    let l0 = (max_x - min_x).max(max_y - min_y);
 
-    // 木1本分の余裕をさらに持たせる
-    let area = l * l + Tree::AREA;
-    let l = area.sqrt();
+    // 木K本分の余裕をさらに持たせる
+    let k = (trees.len() as f64).sqrt();
+    let area = l0 * l0 + Tree::AREA * k;
+    let l1 = area.sqrt();
+    eprintln!("L: {} -> {}", l0, l1);
 
-    Square::new(Vec2::new(center_x, center_y), l)
+    Square::new(Vec2::new(center_x, center_y), l1)
 }
 
 pub(super) fn select_target_point(square: &Square, rng: &mut impl Rng) -> Vec2 {
