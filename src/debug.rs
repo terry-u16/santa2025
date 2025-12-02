@@ -29,9 +29,8 @@ pub fn run_debug() -> anyhow::Result<()> {
         };
 
         let new_score = annealer::calc_score(&new_trees);
-        eprintln!("score {} -> {}", init_score, new_score);
 
-        if new_score < init_score {
+        if new_score < init_score || true {
             break new_trees;
         }
     };

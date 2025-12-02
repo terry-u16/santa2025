@@ -34,12 +34,12 @@ pub(super) fn select_target_point(square: &Square, rng: &mut impl Rng) -> Vec2 {
         let x = rng.random_range(square.min_x..square.max_x);
         let y = rng.random_range(square.min_y..square.max_y);
         let p = Vec2::new(x, y);
-        let dx = (x - square.center.x).abs() / square.half_l;
-        let dy = (y - square.center.y).abs() / square.half_l;
+        let dx = (x - square.center.x).abs();
+        let dy = (y - square.center.y).abs();
         let d = dx.max(dy);
         let r = d / square.half_l;
 
-        assert!(0.0 <= r && r <= 1.0);
+        assert!(0.0 <= r && r <= 1.0, "r = {}", r);
         let w = r.powi(ALPHA);
 
         if rng.random_bool(w) {

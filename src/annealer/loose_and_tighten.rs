@@ -12,36 +12,35 @@ use crate::{
     },
     tree::Tree,
 };
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use rand::Rng;
 
 pub fn run(trees: &[Tree], rng: &mut impl Rng) -> Result<Vec<Tree>> {
+    let n = trees.len();
+    ensure!(n >= 3, "At least 3 trees are required");
+
     let square = preprocess::gen_square(trees);
     let target_point = preprocess::select_target_point(&square, rng);
     let trees_to_remove = preprocess::choose_trees_to_remove(trees, &target_point);
-    eprintln!(
-        "{}",
-        (target_point - Vec2::new(square.min_x, square.min_y)) / (square.half_l * 2.0)
-    );
     let square = preprocess::scale_square(&square);
 
     let trees = loose::run(&trees, square, target_point, trees_to_remove, rng);
     let trees = place_trees::place_trees(trees.clone(), target_point, &square, rng)?;
 
     let n = trees.len();
-    let env = annealer::Env::new(n, 1e-2, 1e-4);
+    let env = annealer::Env::new(n, 1e-2, 1e-5);
     let state = annealer::State::new(&env, trees);
 
-    let (state, stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
+    let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
         &env,
         state,
         env.start_temp,
         env.end_temp,
-        Duration::from_millis(10000),
+        Duration::from_secs(n as u64),
         rng.random(),
     );
 
-    eprintln!("{}", stats);
+    //eprintln!("{}", stats);
 
     Ok(state.trees)
 }

@@ -32,15 +32,15 @@ pub(super) fn run(
         trees_to_remove,
     );
     let state = State::new(&env, trees.to_vec());
-    let (state, stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
+    let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
         &env,
         state,
         env.start_temp,
         env.end_temp,
-        std::time::Duration::from_millis(100),
+        std::time::Duration::from_millis(1000),
         rng.random(),
     );
-    eprintln!("{}", stats);
+    //eprintln!("{}", stats);
 
     state.trees
 }
