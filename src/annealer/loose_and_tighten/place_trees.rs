@@ -1,4 +1,5 @@
 use crate::{
+    annealer::loose_and_tighten::Square,
     common::{geo2d::Vec2, simd::AlignedF64},
     tree::Tree,
 };
@@ -10,6 +11,7 @@ use std::f64::consts::PI;
 pub(super) fn place_trees(
     mut trees: Vec<Tree>,
     target_point: Vec2,
+    square: &Square,
     rng: &mut impl Rng,
 ) -> Result<Vec<Tree>> {
     const MAX_TRIALS: usize = 1000;
@@ -24,7 +26,12 @@ pub(super) fn place_trees(
         let t0 = rng.random_range(0.0..2.0 * PI);
         let tree0 = Tree::new(p0, t0);
 
-        if unsafe { !collision_checker.check_collision(&tree0) } {
+        if tree0.min_x() >= square.min_x
+            && tree0.max_x() <= square.max_x
+            && tree0.min_y() >= square.min_y
+            && tree0.max_y() <= square.max_y
+            && unsafe { !collision_checker.check_collision(&tree0) }
+        {
             for i in 0..candidates.len() {
                 let tree1 = &candidates[i];
 

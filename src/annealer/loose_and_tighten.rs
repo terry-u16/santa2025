@@ -2,7 +2,16 @@ mod loose;
 mod place_trees;
 mod preprocess;
 
-use crate::{common::geo2d::Vec2, tree::Tree};
+use std::time::Duration;
+
+use crate::{
+    annealer::{self, Neighbors},
+    common::{
+        annealing::{self, SimdSelector},
+        geo2d::Vec2,
+    },
+    tree::Tree,
+};
 use anyhow::Result;
 use rand::Rng;
 
@@ -17,15 +26,24 @@ pub fn run(trees: &[Tree], rng: &mut impl Rng) -> Result<Vec<Tree>> {
     let square = preprocess::scale_square(&square);
 
     let trees = loose::run(&trees, square, target_point, trees_to_remove, rng);
-    let trees = match place_trees::place_trees(trees.clone(), target_point, rng) {
-        Ok(trees) => trees,
-        Err(e) => {
-            eprintln!("Failed to place trees: {}", e);
-            trees
-        }
-    };
+    let trees = place_trees::place_trees(trees.clone(), target_point, &square, rng)?;
 
-    Ok(trees)
+    let n = trees.len();
+    let env = annealer::Env::new(n, 1e-2, 1e-4);
+    let state = annealer::State::new(&env, trees);
+
+    let (state, stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
+        &env,
+        state,
+        env.start_temp,
+        env.end_temp,
+        Duration::from_millis(10000),
+        rng.random(),
+    );
+
+    eprintln!("{}", stats);
+
+    Ok(state.trees)
 }
 
 #[derive(Debug, Clone, Copy)]
