@@ -22,7 +22,7 @@ pub fn run(trees: &[Tree], rng: &mut impl Rng) -> Result<Vec<Tree>> {
     let square = preprocess::gen_square(trees);
     let target_point = preprocess::select_target_point(&square, rng);
     let trees_to_remove = preprocess::choose_trees_to_remove(trees, &target_point);
-    let square = preprocess::scale_square(&square);
+    let square = preprocess::scale_square(&square, rng);
 
     let trees = loose::run(&trees, square, target_point, trees_to_remove, rng);
     let trees = place_trees::place_trees(trees.clone(), target_point, &square, rng)?;
