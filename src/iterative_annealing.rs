@@ -34,7 +34,7 @@ fn run_single(
     let num_threads = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4);
-    let tasks = (1..=200).collect_vec();
+    let tasks = (0..10).flat_map(|_| 1..=200).collect_vec();
     let tasks = Arc::new(Mutex::new(tasks));
 
     let mut handles = Vec::new();
