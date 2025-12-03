@@ -36,7 +36,7 @@ pub fn run(trees: &[Tree], rng: &mut impl Rng) -> Result<Vec<Tree>> {
         state,
         env.start_temp,
         env.end_temp,
-        Duration::from_secs(10),
+        Duration::from_millis(n as u64 * 100),
         rng.random(),
     );
 

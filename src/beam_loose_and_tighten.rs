@@ -1,0 +1,129 @@
+use crate::{
+    annealer::{self, loose_and_tighten},
+    io::{self, DATETIME_FORMAT, SUBMISSION_PATH},
+    tree::Tree,
+};
+use anyhow::{Context as _, Result};
+use itertools::Itertools;
+use rand::{SeedableRng as _, seq::SliceRandom as _};
+use rand_pcg::Pcg64Dxsm;
+use rayon::iter::{IntoParallelIterator, ParallelIterator as _};
+
+pub fn run() -> Result<()> {
+    let mut rng = Pcg64Dxsm::from_os_rng();
+
+    loop {
+        let datetime = time::OffsetDateTime::now_local()
+            .unwrap()
+            .format(DATETIME_FORMAT)
+            .unwrap();
+        println!("[{}] Start solving...", datetime);
+
+        // loaded_treesは最新じゃないかもしれないけど許して
+        let loaded_trees = io::load(SUBMISSION_PATH).context("Failed to load trees")?;
+        let updater = io::SolutionUpdater::new(SUBMISSION_PATH)?;
+        let sender = updater.sender();
+
+        let mut cases = (40..=200).collect_vec();
+        cases.shuffle(&mut rng);
+
+        for n in cases {
+            let trees = &loaded_trees[n - 1];
+            let trees = run_beam(trees, &mut rng);
+            let cand = io::Candidate::new(n, trees);
+            sender.send(io::Message::Update(cand)).unwrap();
+        }
+    }
+}
+
+fn run_beam(trees: &[Tree], rng: &mut impl rand::Rng) -> Vec<Tree> {
+    const BEAM_WIDTH: usize = 3;
+    const BEAM_DEPTH: usize = 10;
+    const NEIGH_COUNT: usize = 32;
+
+    let n = trees.len();
+    eprintln!("[Solving for n = {}]", n);
+
+    let mut beam = vec![BeamNode::new(trees.to_vec(), vec![])];
+    eprintln!("turn 0: {:.6}", beam[0].score);
+
+    for turn in 1..=BEAM_DEPTH {
+        let mut next_beam = beam
+            .iter()
+            .map(|node| BeamNode::new(node.trees.clone(), node.score_history.clone()))
+            .collect_vec();
+
+        for node in beam.iter() {
+            let seeds = (0..NEIGH_COUNT).map(|_| rng.random()).collect_vec();
+            let neighbors = seeds
+                .into_par_iter()
+                .map(|seed| {
+                    let mut rng = Pcg64Dxsm::seed_from_u64(seed);
+                    loose_and_tighten::run(&node.trees, &mut rng).ok()
+                })
+                .flatten()
+                .map(|trees| BeamNode::new(trees, node.score_history.clone()))
+                .collect::<Vec<_>>();
+            next_beam.extend(neighbors);
+        }
+
+        next_beam.sort_unstable();
+        next_beam.truncate(BEAM_WIDTH);
+
+        let output = next_beam
+            .iter()
+            .map(|node| format!("{:.6}", node.score))
+            .join(", ");
+        eprintln!("turn {}: {}", turn, output);
+
+        beam = next_beam;
+    }
+
+    let history = beam[0]
+        .score_history
+        .iter()
+        .map(|s| format!("{:.6}", s))
+        .join(" -> ");
+    eprintln!("best history: {}", history);
+
+    beam[0].trees.clone()
+}
+
+#[derive(Debug, Clone)]
+struct BeamNode {
+    trees: Vec<Tree>,
+    score: f64,
+    score_history: Vec<f64>,
+}
+
+impl BeamNode {
+    fn new(trees: Vec<Tree>, mut score_history: Vec<f64>) -> Self {
+        let score = annealer::calc_score(&trees);
+        score_history.push(score);
+        Self {
+            trees,
+            score,
+            score_history,
+        }
+    }
+}
+
+impl PartialEq for BeamNode {
+    fn eq(&self, other: &Self) -> bool {
+        self.score.eq(&other.score)
+    }
+}
+
+impl Eq for BeamNode {}
+
+impl PartialOrd for BeamNode {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        self.score.partial_cmp(&other.score)
+    }
+}
+
+impl Ord for BeamNode {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.score.partial_cmp(&other.score).unwrap()
+    }
+}
