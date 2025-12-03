@@ -24,7 +24,7 @@ pub fn run() -> Result<()> {
         let updater = io::SolutionUpdater::new(SUBMISSION_PATH)?;
         let sender = updater.sender();
 
-        let mut cases = (40..=200).collect_vec();
+        let mut cases = (10..=200).collect_vec();
         cases.shuffle(&mut rng);
 
         for n in cases {
