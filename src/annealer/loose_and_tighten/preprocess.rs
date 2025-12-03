@@ -48,8 +48,13 @@ pub(super) fn select_target_point(square: &Square, rng: &mut impl Rng) -> Vec2 {
     }
 }
 
-pub(super) fn scale_square(square: &Square, rng: &mut impl Rng) -> Square {
-    square.scale(rng.random_range(1.025f64..1.1))
+pub(super) fn scale_square(n: usize, square: &Square, rng: &mut impl Rng) -> Square {
+    let scale = if n <= 40 {
+        rng.random_range(1.05f64..1.2)
+    } else {
+        rng.random_range(1.025f64..1.1)
+    };
+    square.scale(scale)
 }
 
 pub(super) fn choose_trees_to_remove(trees: &[Tree], target_point: &Vec2) -> [usize; 2] {
