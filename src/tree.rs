@@ -52,6 +52,7 @@ impl Tree {
         AlignedF64([0.0, 0.0, 0.25, 0.25]),
         AlignedF64([0.5, 0.5, 0.8, f64::NAN]),
     ];
+    pub const CENTROID: Vec2 = Vec2::new(0.0, 5197.0 / 23580.0);
 
     pub fn new(center: Vec2, rotation: f64) -> Self {
         unsafe { Self::new_inner(center, rotation) }
@@ -60,8 +61,9 @@ impl Tree {
     #[target_feature(enable = "avx,avx2")]
     unsafe fn new_inner(center: Vec2, rotation: f64) -> Self {
         unsafe {
-            let sin = _mm256_set1_pd(rotation.sin());
-            let cos = _mm256_set1_pd(rotation.cos());
+            let (sin, cos) = rotation.sin_cos();
+            let sin = _mm256_set1_pd(sin);
+            let cos = _mm256_set1_pd(cos);
             let shift_x = _mm256_set1_pd(center.x);
             let shift_y = _mm256_set1_pd(center.y);
 
@@ -167,6 +169,10 @@ impl Tree {
 
     pub fn max_y(&self) -> f64 {
         self.max_y
+    }
+
+    pub fn calc_centroid(&self) -> Vec2 {
+        self.center + Self::CENTROID.rotate(self.rotation)
     }
 
     pub fn maybe_collides_scalar(&self, min_x: f64, max_x: f64, min_y: f64, max_y: f64) -> bool {

@@ -1,3 +1,5 @@
+pub mod loose_and_tighten;
+
 use crate::common::random::RandExtension;
 use crate::common::simd::AlignedF64;
 use crate::neighbors;
@@ -12,9 +14,9 @@ use rand_distr::Normal;
 use std::arch::x86_64::{_mm256_max_pd, _mm256_min_pd, _mm256_set1_pd};
 use std::f64::consts::PI;
 
-pub fn calc_score(trees: &Vec<Tree>) -> f64 {
-    let env = Env::new(trees.len(), 1e0, 1e0);
-    let state = State::new(&env, trees.clone());
+pub fn calc_score(trees: &[Tree]) -> f64 {
+    let env = Env::new(trees.len(), f64::NAN, f64::NAN);
+    let state = State::new(&env, trees.to_vec());
     let score = state.calc_score(&env) / trees.len() as f64;
     score
 }

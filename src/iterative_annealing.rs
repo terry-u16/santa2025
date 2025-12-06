@@ -1,9 +1,10 @@
-use crate::annealer::{Env, Neighbors, State};
+use crate::annealer::{Env, Neighbors, State, loose_and_tighten};
 use crate::common::annealing::SimdSelector;
 use crate::io::{self, Candidate, DATETIME_FORMAT, SUBMISSION_PATH};
 use crate::{common::annealing, tree::Tree};
 use anyhow::Context as _;
 use itertools::Itertools;
+use owo_colors::OwoColorize;
 use rand::{Rng, SeedableRng};
 use rand_pcg::Pcg64Dxsm;
 use std::sync::{Arc, Mutex};
@@ -27,13 +28,13 @@ pub fn run(high_temp: f64, low_temp: f64) -> anyhow::Result<()> {
 fn run_single(
     updater: &io::SolutionUpdater,
     loaded_trees: &Vec<Vec<Tree>>,
-    high_temp: f64,
-    low_temp: f64,
+    _high_temp: f64,
+    _low_temp: f64,
 ) -> anyhow::Result<()> {
     let num_threads = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4);
-    let tasks = (1..=200).collect_vec();
+    let tasks = (0..10).flat_map(|_| 6..=200).collect_vec();
     let tasks = Arc::new(Mutex::new(tasks));
 
     let mut handles = Vec::new();
@@ -44,6 +45,8 @@ fn run_single(
         let sender = updater.sender();
 
         let handle = std::thread::spawn(move || {
+            let mut rng = Pcg64Dxsm::from_os_rng();
+
             loop {
                 // --- 共有スタックから1個 pop ---
                 let task_opt = {
@@ -53,15 +56,18 @@ fn run_single(
 
                 match task_opt {
                     Some(id) => {
-                        let ts = loaded_trees.get(id - 1).cloned();
-                        let ts = solve(
-                            id,
-                            std::time::Duration::from_secs(id as u64 * 10),
-                            ts,
-                            high_temp,
-                            low_temp,
-                            false,
-                        );
+                        let ts = &loaded_trees[id - 1];
+                        let ts = match loose_and_tighten::run(ts, &mut rng) {
+                            Ok(ts) => ts,
+                            Err(e) => {
+                                eprintln!(
+                                    "{}",
+                                    format!("Failed to run loose_and_tighten for id {}: {}", id, e)
+                                        .dimmed()
+                                );
+                                continue;
+                            }
+                        };
 
                         let cand = Candidate::new(id, ts);
                         sender
@@ -86,6 +92,7 @@ fn run_single(
     Ok(())
 }
 
+#[allow(dead_code)]
 fn solve(
     id: usize,
     duration: Duration,
