@@ -50,13 +50,11 @@ fn run_beam(
     eprintln!("[Solving for n = {}]", n);
 
     let mut beam = vec![BeamNode::new(trees.to_vec(), vec![])];
+    let mut best_node = beam[0].clone();
     eprintln!("turn 0: {:.6}", beam[0].score);
 
     for turn in 1..=beam_depth {
-        let mut next_beam = beam
-            .iter()
-            .map(|node| BeamNode::new(node.trees.clone(), node.score_history.clone()))
-            .collect_vec();
+        let mut next_beam = vec![];
 
         for node in beam.iter() {
             let seeds = (0..NEIGH_COUNT).map(|_| rng.random()).collect_vec();
@@ -81,10 +79,14 @@ fn run_beam(
             .join(", ");
         eprintln!("turn {}: {}", turn, output);
 
+        if next_beam[0].score < best_node.score {
+            best_node = next_beam[0].clone();
+        }
+
         beam = next_beam;
     }
 
-    let history = beam[0]
+    let history = best_node
         .score_history
         .iter()
         .map(|s| format!("{:.6}", s))
