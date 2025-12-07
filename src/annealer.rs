@@ -35,7 +35,7 @@ pub fn calc_actual_score(trees: &[Tree]) -> f64 {
     let ly = max_y - min_y;
     let l = lx.max(ly);
 
-    let score = l / trees.len() as f64;
+    let score = l * l / trees.len() as f64;
     score
 }
 
