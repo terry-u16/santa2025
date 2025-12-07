@@ -93,7 +93,7 @@ fn run_beam(
         .join(" -> ");
     eprintln!("best history: {}", history);
 
-    beam[0].trees.clone()
+    best_node.trees.clone()
 }
 
 #[derive(Debug, Clone)]
