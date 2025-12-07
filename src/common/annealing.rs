@@ -300,7 +300,8 @@ pub struct AnnealingStatistics {
     accepted_count: usize,
     updated_count: usize,
     init_score: f64,
-    final_score: f64,
+    best_score: f64,
+    current_score: f64,
     selected: Vec<u64>,
     accepted: Vec<u64>,
     neighbor_names: &'static [&'static str],
@@ -314,7 +315,8 @@ impl AnnealingStatistics {
             accepted_count: 0,
             updated_count: 0,
             init_score,
-            final_score: init_score,
+            best_score: init_score,
+            current_score: init_score,
             selected: vec![0; neighbor_names.len()],
             accepted: vec![0; neighbor_names.len()],
             neighbor_names,
@@ -336,19 +338,24 @@ impl AnnealingStatistics {
     }
 
     pub fn best_score(&self) -> f64 {
-        self.final_score
+        self.best_score
+    }
+
+    pub fn current_score(&self) -> f64 {
+        self.current_score
     }
 }
 
 impl Display for AnnealingStatistics {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "===== annealing =====")?;
-        writeln!(f, "init score : {}", self.init_score)?;
-        writeln!(f, "score      : {}", self.final_score)?;
-        writeln!(f, "all iter   : {}", self.all_iter)?;
-        writeln!(f, "valid iter : {}", self.valid_iter)?;
-        writeln!(f, "accepted   : {}", self.accepted_count)?;
-        writeln!(f, "updated    : {}", self.updated_count)?;
+        writeln!(f, "init score    : {}", self.init_score)?;
+        writeln!(f, "current score : {}", self.current_score)?;
+        writeln!(f, "best score    : {}", self.best_score)?;
+        writeln!(f, "all iter      : {}", self.all_iter)?;
+        writeln!(f, "valid iter    : {}", self.valid_iter)?;
+        writeln!(f, "accepted      : {}", self.accepted_count)?;
+        writeln!(f, "updated       : {}", self.updated_count)?;
 
         for (name, &selected, &accepted) in
             izip!(self.neighbor_names, &self.selected, &self.accepted)
@@ -416,7 +423,8 @@ pub fn run_annealing<N: NeighborDelegator, S: NeighborSelector, const I: usize>(
         N::step(&mut context, neighbor_index);
     }
 
-    context.stats.final_score = context.best_state.score(env).raw_score();
+    context.stats.best_score = context.best_state.score(env).raw_score();
+    context.stats.current_score = context.state.score(env).raw_score();
 
     (context.best_state, context.stats)
 }

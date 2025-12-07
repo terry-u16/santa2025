@@ -37,15 +37,15 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     Iter {
-        #[arg(short, long, default_value_t = 1e-2)]
+        #[arg(short, long, default_value_t = 1e-3)]
         high_temp: f64,
-        #[arg(short, long, default_value_t = 1e-5)]
+        #[arg(short, long, default_value_t = 1e-6)]
         low_temp: f64,
     },
     Rule {
-        #[arg(short, long, default_value_t = 1e-2)]
+        #[arg(short, long, default_value_t = 1e-3)]
         high_temp: f64,
-        #[arg(short, long, default_value_t = 1e-5)]
+        #[arg(short, long, default_value_t = 1e-6)]
         low_temp: f64,
     },
     Beam,

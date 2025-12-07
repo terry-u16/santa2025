@@ -98,7 +98,7 @@ struct BeamNode {
 
 impl BeamNode {
     fn new(trees: Vec<Tree>, mut score_history: Vec<f64>) -> Self {
-        let score = annealer::calc_score(&trees);
+        let score = annealer::calc_actual_score(&trees);
         score_history.push(score);
         Self {
             trees,

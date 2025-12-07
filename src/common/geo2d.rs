@@ -1,4 +1,5 @@
 use std::{
+    arch::x86_64::__m256d,
     fmt::Display,
     ops::{Add, AddAssign, Div, Mul, MulAssign, Neg, Sub, SubAssign},
 };
@@ -211,4 +212,51 @@ impl Segment {
 
         ab.cross(&ac) * ab.cross(&ad) <= 0.0 && cd.cross(&ca) * cd.cross(&cb) <= 0.0
     }
+}
+
+#[target_feature(enable = "avx,avx2,fma")]
+pub unsafe fn intersects4(
+    ax: __m256d,
+    ay: __m256d,
+    bx: __m256d,
+    by: __m256d,
+    cx: __m256d,
+    cy: __m256d,
+    dx: __m256d,
+    dy: __m256d,
+) -> bool {
+    use std::arch::x86_64::*;
+
+    let abx = _mm256_sub_pd(bx, ax);
+    let aby = _mm256_sub_pd(by, ay);
+    let zero = _mm256_setzero_pd();
+
+    let acx = _mm256_sub_pd(cx, ax);
+    let acy = _mm256_sub_pd(cy, ay);
+    let adx = _mm256_sub_pd(dx, ax);
+    let ady = _mm256_sub_pd(dy, ay);
+
+    let ab_cross_ac = _mm256_fmsub_pd(abx, acy, _mm256_mul_pd(aby, acx));
+    let ab_cross_ad = _mm256_fmsub_pd(abx, ady, _mm256_mul_pd(aby, adx));
+
+    let prod = _mm256_mul_pd(ab_cross_ac, ab_cross_ad);
+    let mask0 = _mm256_cmp_pd(prod, zero, _CMP_LE_OQ);
+    let cond0 = _mm256_movemask_pd(mask0);
+
+    let cdx = _mm256_sub_pd(dx, cx);
+    let cdy = _mm256_sub_pd(dy, cy);
+
+    let cax = _mm256_sub_pd(ax, cx);
+    let cay = _mm256_sub_pd(ay, cy);
+    let cbx = _mm256_sub_pd(bx, cx);
+    let cby = _mm256_sub_pd(by, cy);
+
+    let cd_cross_ca = _mm256_fmsub_pd(cdx, cay, _mm256_mul_pd(cdy, cax));
+    let cd_cross_cb = _mm256_fmsub_pd(cdx, cby, _mm256_mul_pd(cdy, cbx));
+
+    let prod = _mm256_mul_pd(cd_cross_ca, cd_cross_cb);
+    let mask1 = _mm256_cmp_pd(prod, zero, _CMP_LE_OQ);
+    let cond1 = _mm256_movemask_pd(mask1);
+
+    (cond0 & cond1) != 0
 }
