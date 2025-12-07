@@ -20,7 +20,8 @@ pub fn run_debug() -> anyhow::Result<()> {
         iter += 1;
 
         eprintln!("[Iteration {}]", iter);
-        let new_trees = match annealer::loose_and_tighten::run(&trees[id - 1], &mut rng) {
+        let new_trees = match annealer::loose_and_tighten::run(&trees[id - 1], 1e-3, 1e-6, &mut rng)
+        {
             Ok(ts) => ts,
             Err(e) => {
                 eprintln!("Failed to run loose_and_tighten: {}", e);

@@ -19,10 +19,12 @@ pub(super) fn run(
     square: Square,
     target_point: Vec2,
     trees_to_remove: [usize; 2],
+    high_temp: f64,
+    low_temp: f64,
     rng: &mut impl Rng,
 ) -> Vec<Tree> {
-    let temp0 = 1e-1;
-    let temp1 = 1e-3;
+    let temp0 = high_temp * 1e1;
+    let temp1 = low_temp * 1e2;
     let env = Env::new(
         trees.len(),
         temp0,

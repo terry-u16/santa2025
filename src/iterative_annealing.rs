@@ -28,8 +28,8 @@ pub fn run(high_temp: f64, low_temp: f64) -> anyhow::Result<()> {
 fn run_single(
     updater: &io::SolutionUpdater,
     loaded_trees: &Vec<Vec<Tree>>,
-    _high_temp: f64,
-    _low_temp: f64,
+    high_temp: f64,
+    low_temp: f64,
 ) -> anyhow::Result<()> {
     let num_threads = std::thread::available_parallelism()
         .map(|n| n.get())
@@ -57,7 +57,7 @@ fn run_single(
                 match task_opt {
                     Some(id) => {
                         let ts = &loaded_trees[id - 1];
-                        let ts = match loose_and_tighten::run(ts, &mut rng) {
+                        let ts = match loose_and_tighten::run(ts, high_temp, low_temp, &mut rng) {
                             Ok(ts) => ts,
                             Err(e) => {
                                 eprintln!(

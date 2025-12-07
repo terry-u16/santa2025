@@ -15,7 +15,7 @@ use crate::{
 use anyhow::{Result, ensure};
 use rand::Rng;
 
-pub fn run(trees: &[Tree], rng: &mut impl Rng) -> Result<Vec<Tree>> {
+pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) -> Result<Vec<Tree>> {
     let n = trees.len();
     ensure!(n >= 3, "At least 3 trees are required");
 
@@ -24,11 +24,11 @@ pub fn run(trees: &[Tree], rng: &mut impl Rng) -> Result<Vec<Tree>> {
     let trees_to_remove = preprocess::choose_trees_to_remove(trees, &target_point);
     let square = preprocess::scale_square(n, &square, rng);
 
-    let trees = loose::run(&trees, square, target_point, trees_to_remove, rng);
+    let trees = loose::run(&trees,  square, target_point, trees_to_remove, high_temp, low_temp, rng);
     let trees = place_trees::place_trees(trees.clone(), target_point, &square, rng)?;
 
     let n = trees.len();
-    let env = annealer::Env::new(n, 1e-2, 1e-5);
+    let env = annealer::Env::new(n, high_temp, low_temp);
     let state = annealer::State::new(&env, trees);
 
     let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(

@@ -1,4 +1,5 @@
 mod annealer;
+mod beam_loose_and_tighten;
 mod common;
 mod debug;
 mod io;
@@ -6,7 +7,6 @@ mod iterative_annealing;
 mod rule_based_init_solution;
 mod tile_pattern;
 mod tree;
-mod beam_loose_and_tighten;
 
 use clap::{Parser as _, Subcommand};
 
@@ -22,7 +22,10 @@ fn main() -> anyhow::Result<()> {
             high_temp,
             low_temp,
         } => rule_based_init_solution::run(high_temp, low_temp),
-        Commands::Beam => beam_loose_and_tighten::run(),
+        Commands::Beam {
+            high_temp,
+            low_temp,
+        } => beam_loose_and_tighten::run(high_temp, low_temp),
         Commands::Debug => debug::run_debug(),
     }
 }
@@ -48,6 +51,11 @@ enum Commands {
         #[arg(short, long, default_value_t = 1e-6)]
         low_temp: f64,
     },
-    Beam,
+    Beam {
+        #[arg(short, long, default_value_t = 1e-3)]
+        high_temp: f64,
+        #[arg(short, long, default_value_t = 1e-6)]
+        low_temp: f64,
+    },
     Debug,
 }
