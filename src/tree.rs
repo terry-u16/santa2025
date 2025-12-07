@@ -62,10 +62,10 @@ impl Tree {
         let shift_x = _mm256_set1_pd(center.x);
         let shift_y = _mm256_set1_pd(center.y);
 
-        let mut points_x = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
-        let mut points_y = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
-        let mut points_x_shifted = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
-        let mut points_y_shifted = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
+        let mut points_x0 = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
+        let mut points_y0 = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
+        let mut points_x1 = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
+        let mut points_y1 = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
         let mut max_xs = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
         let mut min_xs = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
         let mut max_ys = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
@@ -92,10 +92,10 @@ impl Tree {
             let min_y = _mm256_min_pd(y0, y1);
             let max_y = _mm256_max_pd(y0, y1);
 
-            points_x[i] = AlignedF64::from(x0);
-            points_y[i] = AlignedF64::from(y0);
-            points_x_shifted[i] = AlignedF64::from(x1);
-            points_y_shifted[i] = AlignedF64::from(y1);
+            points_x0[i] = AlignedF64::from(x0);
+            points_y0[i] = AlignedF64::from(y0);
+            points_x1[i] = AlignedF64::from(x1);
+            points_y1[i] = AlignedF64::from(y1);
             min_xs[i] = AlignedF64::from(min_x);
             max_xs[i] = AlignedF64::from(max_x);
             min_ys[i] = AlignedF64::from(min_y);
@@ -124,10 +124,10 @@ impl Tree {
             .fold(f64::NEG_INFINITY, |a, &b| a.max(b));
 
         Self {
-            points_x0: points_x,
-            points_y0: points_y,
-            points_x1: points_x_shifted,
-            points_y1: points_y_shifted,
+            points_x0,
+            points_y0,
+            points_x1,
+            points_y1,
             min_xs,
             max_xs,
             min_ys,
