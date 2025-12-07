@@ -1,4 +1,4 @@
-use crate::{annealer::calc_score, common::geo2d::Vec2, tree::Tree};
+use crate::{annealer::calc_actual_score, common::geo2d::Vec2, tree::Tree};
 use anyhow::{Context, ensure};
 use itertools::Itertools;
 use owo_colors::OwoColorize;
@@ -101,7 +101,7 @@ impl SolutionUpdater {
         let mut best_trees = load(&path)?;
         let mut best_scores = best_trees
             .iter()
-            .map(|trees| calc_score(trees))
+            .map(|trees| calc_actual_score(trees))
             .collect_vec();
 
         for i in 0..200 {
@@ -114,7 +114,7 @@ impl SolutionUpdater {
                 match msg {
                     Message::Update(cand) => {
                         assert!(1 <= cand.id && cand.id <= 200);
-                        let score = calc_score(&cand.trees);
+                        let score = calc_actual_score(&cand.trees);
                         let best_score = &mut best_scores[cand.id - 1];
                         let datetime = OffsetDateTime::now_local()
                             .unwrap()

@@ -14,10 +14,28 @@ use rand_distr::Normal;
 use std::arch::x86_64::{_mm256_max_pd, _mm256_min_pd, _mm256_set1_pd};
 use std::f64::consts::PI;
 
-pub fn calc_score(trees: &[Tree]) -> f64 {
-    let env = Env::new(trees.len(), f64::NAN, f64::NAN);
-    let state = State::new(&env, trees.to_vec());
-    let score = state.calc_score(&env) / trees.len() as f64;
+pub fn calc_actual_score(trees: &[Tree]) -> f64 {
+    let min_x = trees
+        .iter()
+        .map(|t| t.min_x())
+        .fold(f64::INFINITY, f64::min);
+    let max_x = trees
+        .iter()
+        .map(|t| t.max_x())
+        .fold(f64::NEG_INFINITY, f64::max);
+    let min_y = trees
+        .iter()
+        .map(|t| t.min_y())
+        .fold(f64::INFINITY, f64::min);
+    let max_y = trees
+        .iter()
+        .map(|t| t.max_y())
+        .fold(f64::NEG_INFINITY, f64::max);
+    let lx = max_x - min_x;
+    let ly = max_y - min_y;
+    let l = lx.max(ly);
+
+    let score = l / trees.len() as f64;
     score
 }
 
@@ -48,7 +66,7 @@ impl Env {
     }
 
     pub fn scale(&self, progress: f64) -> f64 {
-        self.start_temp.powf(1.0 - progress) * self.end_temp.powf(progress)
+        self.start_temp.powf(1.0 - progress) * self.end_temp.powf(progress) * 3e1
     }
 }
 
@@ -152,8 +170,7 @@ impl State {
         let lx = max_x - min_x;
         let ly = max_y - min_y;
         let l = lx.max(ly);
-        let score = l * l;
-        score
+        l
     }
 
     #[target_feature(enable = "avx,avx2")]

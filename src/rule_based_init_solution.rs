@@ -136,7 +136,7 @@ fn generate_initial_solution_single_block(id: usize, rng: &mut impl Rng) -> Vec<
             gen_tree_colwise(id, None, None, rng)
         };
 
-        let score = annealer::calc_score(&trees);
+        let score = annealer::calc_actual_score(&trees);
         candidates.push((trees, score));
     }
 

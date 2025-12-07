@@ -141,7 +141,7 @@ pub(super) fn generate_initial_solution_multi_block(id: usize, rng: &mut impl Rn
                             trees.push(new_tree);
                         }
 
-                        let score = annealer::calc_score(&trees);
+                        let score = annealer::calc_actual_score(&trees);
 
                         candidates.push(HeapEntry {
                             trees,
