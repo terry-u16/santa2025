@@ -4,7 +4,7 @@ use std::arch::x86_64::{
 };
 
 use crate::common::{
-    geo2d::{Segment, Vec2},
+    geo2d::{Vec2, intersects4},
     simd::AlignedF64,
 };
 
@@ -214,7 +214,7 @@ impl Tree {
         unsafe { self.collides_inner(other) }
     }
 
-    #[target_feature(enable = "avx,avx2")]
+    #[target_feature(enable = "avx,avx2,fma")]
     unsafe fn collides_inner(&self, other: &Self) -> bool {
         let other_all_min_x = _mm256_set1_pd(other.min_x);
         let other_all_max_x = _mm256_set1_pd(other.max_x);
@@ -252,12 +252,10 @@ impl Tree {
                     continue;
                 }
 
-                let p0 = Vec2::new(self.points_x0[i0].0[i1], self.points_y0[i0].0[i1]);
-                let p1 = Vec2::new(
-                    self.points_x1[i0].0[i1],
-                    self.points_y1[i0].0[i1],
-                );
-                let s0 = Segment::new(p0, p1);
+                let x0 = _mm256_set1_pd(self.points_x0[i0].0[i1]);
+                let y0 = _mm256_set1_pd(self.points_y0[i0].0[i1]);
+                let x1 = _mm256_set1_pd(self.points_x1[i0].0[i1]);
+                let y1 = _mm256_set1_pd(self.points_y1[i0].0[i1]);
 
                 let min_x0 = _mm256_set1_pd(min_x0_a.0[i1]);
                 let max_x0 = _mm256_set1_pd(max_x0_a.0[i1]);
@@ -286,23 +284,13 @@ impl Tree {
                         continue;
                     }
 
-                    let other_x0 = other.points_x0[j0];
-                    let other_y0 = other.points_y0[j0];
-                    let other_x1 = other.points_x1[j0];
-                    let other_y1 = other.points_y1[j0];
+                    let cx = other.points_x0[j0].load();
+                    let cy = other.points_y0[j0].load();
+                    let dx = other.points_x1[j0].load();
+                    let dy = other.points_y1[j0].load();
 
-                    for j1 in 0..4 {
-                        if (mask >> j1) & 1 == 0 {
-                            continue;
-                        }
-
-                        let q0 = Vec2::new(other_x0.0[j1], other_y0.0[j1]);
-                        let q1 = Vec2::new(other_x1.0[j1], other_y1.0[j1]);
-                        let s1 = Segment::new(q0, q1);
-
-                        if s0.intersects(&s1) {
-                            return true;
-                        }
+                    if unsafe { intersects4(x0, y0, x1, y1, cx, cy, dx, dy) } {
+                        return true;
                     }
                 }
             }
