@@ -26,7 +26,8 @@ fn main() -> anyhow::Result<()> {
             high_temp,
             low_temp,
             beam_width,
-        } => beam_loose_and_tighten::run(high_temp, low_temp, beam_width),
+            beam_depth,
+        } => beam_loose_and_tighten::run(high_temp, low_temp, beam_width, beam_depth),
         Commands::Debug => debug::run_debug(),
     }
 }
@@ -57,8 +58,10 @@ enum Commands {
         high_temp: f64,
         #[arg(short, long, default_value_t = 1e-6)]
         low_temp: f64,
-        #[arg(short, long, default_value_t = 3)]
+        #[arg(short = 'w', long = "width", default_value_t = 3)]
         beam_width: usize,
+        #[arg(short = 'd', long = "depth", default_value_t = 10)]
+        beam_depth: usize,
     },
     Debug,
 }

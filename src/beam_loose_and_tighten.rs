@@ -9,7 +9,7 @@ use rand::{SeedableRng as _, seq::SliceRandom as _};
 use rand_pcg::Pcg64Dxsm;
 use rayon::iter::{IntoParallelIterator, ParallelIterator as _};
 
-pub fn run(high_temp: f64, low_temp: f64, beam_width: usize) -> Result<()> {
+pub fn run(high_temp: f64, low_temp: f64, beam_width: usize, beam_depth: usize) -> Result<()> {
     let mut rng = Pcg64Dxsm::from_os_rng();
 
     loop {
@@ -29,7 +29,7 @@ pub fn run(high_temp: f64, low_temp: f64, beam_width: usize) -> Result<()> {
 
         for n in cases {
             let trees = &loaded_trees[n - 1];
-            let trees = run_beam(trees, high_temp, low_temp, beam_width, &mut rng);
+            let trees = run_beam(trees, high_temp, low_temp, beam_width, beam_depth, &mut rng);
             let cand = io::Candidate::new(n, trees);
             sender.send(io::Message::Update(cand)).unwrap();
         }
@@ -41,9 +41,9 @@ fn run_beam(
     high_temp: f64,
     low_temp: f64,
     beam_width: usize,
+    beam_depth: usize,
     rng: &mut impl rand::Rng,
 ) -> Vec<Tree> {
-    const BEAM_DEPTH: usize = 10;
     const NEIGH_COUNT: usize = 32;
 
     let n = trees.len();
@@ -52,7 +52,7 @@ fn run_beam(
     let mut beam = vec![BeamNode::new(trees.to_vec(), vec![])];
     eprintln!("turn 0: {:.6}", beam[0].score);
 
-    for turn in 1..=BEAM_DEPTH {
+    for turn in 1..=beam_depth {
         let mut next_beam = beam
             .iter()
             .map(|node| BeamNode::new(node.trees.clone(), node.score_history.clone()))
