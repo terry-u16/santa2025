@@ -5,6 +5,7 @@ use crate::{
 };
 use anyhow::{Context as _, Result};
 use itertools::Itertools;
+use owo_colors::OwoColorize;
 use rand::{SeedableRng as _, seq::SliceRandom as _};
 use rand_pcg::Pcg64Dxsm;
 use rayon::iter::{IntoParallelIterator, ParallelIterator as _};
@@ -24,7 +25,7 @@ pub fn run(high_temp: f64, low_temp: f64, beam_width: usize, beam_depth: usize) 
         let updater = io::SolutionUpdater::new(SUBMISSION_PATH)?;
         let sender = updater.sender();
 
-        let mut cases = (10..=200).collect_vec();
+        let mut cases = (4..=200).collect_vec();
         cases.shuffle(&mut rng);
 
         for n in cases {
@@ -70,6 +71,11 @@ fn run_beam(
             next_beam.extend(neighbors);
         }
 
+        if next_beam.is_empty() {
+            println!("No node found, stopping beam search.");
+            break;
+        }
+
         next_beam.sort_unstable();
         next_beam.truncate(beam_width);
 
@@ -91,7 +97,7 @@ fn run_beam(
         .iter()
         .map(|s| format!("{:.6}", s))
         .join(" -> ");
-    eprintln!("best history: {}", history);
+    eprintln!("{}", format!("best history: {}", history).yellow());
 
     best_node.trees.clone()
 }
