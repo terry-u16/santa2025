@@ -30,12 +30,12 @@ impl Tree {
     const POINT_SIMD_COUNT: usize = 3;
     const ORIGINAL_POINTS_X0: [AlignedF64; Self::POINT_SIMD_COUNT] = [
         AlignedF64([0.0, 0.125, -0.125, 0.0]),
-        AlignedF64([0.2, -0.2, 0.0, 0.035]),
-        AlignedF64([-0.035, 0.075, 0.075, -0.075]),
+        AlignedF64([0.2, -0.2, 0.0, 0.35]),
+        AlignedF64([-0.35, 0.075, 0.075, -0.075]),
     ];
     const ORIGINAL_POINTS_X1: [AlignedF64; Self::POINT_SIMD_COUNT] = [
         AlignedF64([0.125, -0.125, 0.0, 0.2]),
-        AlignedF64([-0.2, 0.0, 0.035, -0.035]),
+        AlignedF64([-0.2, 0.0, 0.35, -0.35]),
         AlignedF64([0.0, 0.075, -0.075, -0.075]),
     ];
     const ORIGINAL_POINTS_Y0: [AlignedF64; Self::POINT_SIMD_COUNT] = [
