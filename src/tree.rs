@@ -10,10 +10,10 @@ use crate::common::{
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tree {
-    points_x: [AlignedF64; Self::POINT_SIMD_COUNT],
-    points_y: [AlignedF64; Self::POINT_SIMD_COUNT],
-    points_x_shifted: [AlignedF64; Self::POINT_SIMD_COUNT],
-    points_y_shifted: [AlignedF64; Self::POINT_SIMD_COUNT],
+    points_x0: [AlignedF64; Self::POINT_SIMD_COUNT],
+    points_y0: [AlignedF64; Self::POINT_SIMD_COUNT],
+    points_x1: [AlignedF64; Self::POINT_SIMD_COUNT],
+    points_y1: [AlignedF64; Self::POINT_SIMD_COUNT],
     min_xs: [AlignedF64; Self::POINT_SIMD_COUNT],
     max_xs: [AlignedF64; Self::POINT_SIMD_COUNT],
     min_ys: [AlignedF64; Self::POINT_SIMD_COUNT],
@@ -54,92 +54,90 @@ impl Tree {
         unsafe { Self::new_inner(center, rotation) }
     }
 
-    #[target_feature(enable = "avx,avx2")]
+    #[target_feature(enable = "avx,avx2,fma")]
     unsafe fn new_inner(center: Vec2, rotation: f64) -> Self {
-        unsafe {
-            let (sin, cos) = rotation.sin_cos();
-            let sin = _mm256_set1_pd(sin);
-            let cos = _mm256_set1_pd(cos);
-            let shift_x = _mm256_set1_pd(center.x);
-            let shift_y = _mm256_set1_pd(center.y);
+        let (sin, cos) = rotation.sin_cos();
+        let sin = _mm256_set1_pd(sin);
+        let cos = _mm256_set1_pd(cos);
+        let shift_x = _mm256_set1_pd(center.x);
+        let shift_y = _mm256_set1_pd(center.y);
 
-            let mut points_x = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
-            let mut points_y = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
-            let mut points_x_shifted = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
-            let mut points_y_shifted = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
-            let mut max_xs = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
-            let mut min_xs = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
-            let mut max_ys = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
-            let mut min_ys = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
+        let mut points_x = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
+        let mut points_y = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
+        let mut points_x_shifted = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
+        let mut points_y_shifted = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
+        let mut max_xs = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
+        let mut min_xs = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
+        let mut max_ys = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
+        let mut min_ys = [AlignedF64::ZERO; Self::POINT_SIMD_COUNT];
 
-            let mut min_x_all = _mm256_set1_pd(f64::INFINITY);
-            let mut max_x_all = _mm256_set1_pd(f64::NEG_INFINITY);
-            let mut min_y_all = _mm256_set1_pd(f64::INFINITY);
-            let mut max_y_all = _mm256_set1_pd(f64::NEG_INFINITY);
+        let mut min_x_all = _mm256_set1_pd(f64::INFINITY);
+        let mut max_x_all = _mm256_set1_pd(f64::NEG_INFINITY);
+        let mut min_y_all = _mm256_set1_pd(f64::INFINITY);
+        let mut max_y_all = _mm256_set1_pd(f64::NEG_INFINITY);
 
-            for i in 0..Self::POINT_SIMD_COUNT {
-                let orig_x0 = Self::ORIGINAL_POINTS_X0[i].load();
-                let orig_y0 = Self::ORIGINAL_POINTS_Y0[i].load();
-                let orig_x1 = Self::ORIGINAL_POINTS_X1[i].load();
-                let orig_y1 = Self::ORIGINAL_POINTS_Y1[i].load();
+        for i in 0..Self::POINT_SIMD_COUNT {
+            let orig_x0 = Self::ORIGINAL_POINTS_X0[i].load();
+            let orig_y0 = Self::ORIGINAL_POINTS_Y0[i].load();
+            let orig_x1 = Self::ORIGINAL_POINTS_X1[i].load();
+            let orig_y1 = Self::ORIGINAL_POINTS_Y1[i].load();
 
-                let x0 = _mm256_fmsub_pd(cos, orig_x0, _mm256_fmsub_pd(sin, orig_y0, shift_x));
-                let y0 = _mm256_fmadd_pd(sin, orig_x0, _mm256_fmadd_pd(cos, orig_y0, shift_y));
-                let x1 = _mm256_fmsub_pd(cos, orig_x1, _mm256_fmsub_pd(sin, orig_y1, shift_x));
-                let y1 = _mm256_fmadd_pd(sin, orig_x1, _mm256_fmadd_pd(cos, orig_y1, shift_y));
+            let x0 = _mm256_fmsub_pd(cos, orig_x0, _mm256_fmsub_pd(sin, orig_y0, shift_x));
+            let y0 = _mm256_fmadd_pd(sin, orig_x0, _mm256_fmadd_pd(cos, orig_y0, shift_y));
+            let x1 = _mm256_fmsub_pd(cos, orig_x1, _mm256_fmsub_pd(sin, orig_y1, shift_x));
+            let y1 = _mm256_fmadd_pd(sin, orig_x1, _mm256_fmadd_pd(cos, orig_y1, shift_y));
 
-                let min_x = _mm256_min_pd(x0, x1);
-                let max_x = _mm256_max_pd(x0, x1);
-                let min_y = _mm256_min_pd(y0, y1);
-                let max_y = _mm256_max_pd(y0, y1);
+            let min_x = _mm256_min_pd(x0, x1);
+            let max_x = _mm256_max_pd(x0, x1);
+            let min_y = _mm256_min_pd(y0, y1);
+            let max_y = _mm256_max_pd(y0, y1);
 
-                points_x[i] = AlignedF64::from(x0);
-                points_y[i] = AlignedF64::from(y0);
-                points_x_shifted[i] = AlignedF64::from(x1);
-                points_y_shifted[i] = AlignedF64::from(y1);
-                min_xs[i] = AlignedF64::from(min_x);
-                max_xs[i] = AlignedF64::from(max_x);
-                min_ys[i] = AlignedF64::from(min_y);
-                max_ys[i] = AlignedF64::from(max_y);
-                min_x_all = _mm256_min_pd(min_x_all, min_x);
-                max_x_all = _mm256_max_pd(max_x_all, max_x);
-                min_y_all = _mm256_min_pd(min_y_all, min_y);
-                max_y_all = _mm256_max_pd(max_y_all, max_y);
-            }
+            points_x[i] = AlignedF64::from(x0);
+            points_y[i] = AlignedF64::from(y0);
+            points_x_shifted[i] = AlignedF64::from(x1);
+            points_y_shifted[i] = AlignedF64::from(y1);
+            min_xs[i] = AlignedF64::from(min_x);
+            max_xs[i] = AlignedF64::from(max_x);
+            min_ys[i] = AlignedF64::from(min_y);
+            max_ys[i] = AlignedF64::from(max_y);
+            min_x_all = _mm256_min_pd(min_x_all, min_x);
+            max_x_all = _mm256_max_pd(max_x_all, max_x);
+            min_y_all = _mm256_min_pd(min_y_all, min_y);
+            max_y_all = _mm256_max_pd(max_y_all, max_y);
+        }
 
-            let min_x = AlignedF64::from(min_x_all)
-                .0
-                .iter()
-                .fold(f64::INFINITY, |a, &b| a.min(b));
-            let max_x = AlignedF64::from(max_x_all)
-                .0
-                .iter()
-                .fold(f64::NEG_INFINITY, |a, &b| a.max(b));
-            let min_y = AlignedF64::from(min_y_all)
-                .0
-                .iter()
-                .fold(f64::INFINITY, |a, &b| a.min(b));
-            let max_y = AlignedF64::from(max_y_all)
-                .0
-                .iter()
-                .fold(f64::NEG_INFINITY, |a, &b| a.max(b));
+        let min_x = AlignedF64::from(min_x_all)
+            .0
+            .iter()
+            .fold(f64::INFINITY, |a, &b| a.min(b));
+        let max_x = AlignedF64::from(max_x_all)
+            .0
+            .iter()
+            .fold(f64::NEG_INFINITY, |a, &b| a.max(b));
+        let min_y = AlignedF64::from(min_y_all)
+            .0
+            .iter()
+            .fold(f64::INFINITY, |a, &b| a.min(b));
+        let max_y = AlignedF64::from(max_y_all)
+            .0
+            .iter()
+            .fold(f64::NEG_INFINITY, |a, &b| a.max(b));
 
-            Self {
-                points_x,
-                points_y,
-                points_x_shifted,
-                points_y_shifted,
-                min_xs,
-                max_xs,
-                min_ys,
-                max_ys,
-                center,
-                rotation,
-                min_x,
-                max_x,
-                min_y,
-                max_y,
-            }
+        Self {
+            points_x0: points_x,
+            points_y0: points_y,
+            points_x1: points_x_shifted,
+            points_y1: points_y_shifted,
+            min_xs,
+            max_xs,
+            min_ys,
+            max_ys,
+            center,
+            rotation,
+            min_x,
+            max_x,
+            min_y,
+            max_y,
         }
     }
 
@@ -254,10 +252,10 @@ impl Tree {
                     continue;
                 }
 
-                let p0 = Vec2::new(self.points_x[i0].0[i1], self.points_y[i0].0[i1]);
+                let p0 = Vec2::new(self.points_x0[i0].0[i1], self.points_y0[i0].0[i1]);
                 let p1 = Vec2::new(
-                    self.points_x_shifted[i0].0[i1],
-                    self.points_y_shifted[i0].0[i1],
+                    self.points_x1[i0].0[i1],
+                    self.points_y1[i0].0[i1],
                 );
                 let s0 = Segment::new(p0, p1);
 
@@ -288,10 +286,10 @@ impl Tree {
                         continue;
                     }
 
-                    let other_x0 = other.points_x[j0];
-                    let other_y0 = other.points_y[j0];
-                    let other_x1 = other.points_x_shifted[j0];
-                    let other_y1 = other.points_y_shifted[j0];
+                    let other_x0 = other.points_x0[j0];
+                    let other_y0 = other.points_y0[j0];
+                    let other_x1 = other.points_x1[j0];
+                    let other_y1 = other.points_y1[j0];
 
                     for j1 in 0..4 {
                         if (mask >> j1) & 1 == 0 {
