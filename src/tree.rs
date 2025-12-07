@@ -27,30 +27,26 @@ pub struct Tree {
 }
 
 impl Tree {
-    const POINT_SIMD_COUNT: usize = 4;
-    const ORIGINAL_POINTS_X: [AlignedF64; Self::POINT_SIMD_COUNT] = [
-        AlignedF64([0.0, 0.125, 0.0625, 0.2]),
-        AlignedF64([0.1, 0.35, 0.075, 0.075]),
-        AlignedF64([-0.075, -0.075, -0.35, -0.1]),
-        AlignedF64([-0.2, -0.0625, -0.125, 0.0]),
+    const POINT_SIMD_COUNT: usize = 3;
+    const ORIGINAL_POINTS_X0: [AlignedF64; Self::POINT_SIMD_COUNT] = [
+        AlignedF64([0.0, 0.125, -0.125, 0.0]),
+        AlignedF64([0.2, -0.2, 0.0, 0.035]),
+        AlignedF64([-0.035, 0.075, 0.075, -0.075]),
     ];
-    const ORIGINAL_POINTS_Y: [AlignedF64; Self::POINT_SIMD_COUNT] = [
-        AlignedF64([0.8, 0.5, 0.5, 0.25]),
-        AlignedF64([0.25, 0.0, 0.0, -0.2]),
-        AlignedF64([-0.2, 0.0, 0.0, 0.25]),
-        AlignedF64([0.25, 0.5, 0.5, 0.8]),
+    const ORIGINAL_POINTS_X1: [AlignedF64; Self::POINT_SIMD_COUNT] = [
+        AlignedF64([0.125, -0.125, 0.0, 0.2]),
+        AlignedF64([-0.2, 0.0, 0.035, -0.035]),
+        AlignedF64([0.0, 0.075, -0.075, -0.075]),
     ];
-    const ORIGINAL_POINTS_X_SHIFTED: [AlignedF64; Self::POINT_SIMD_COUNT] = [
-        AlignedF64([0.125, 0.0625, 0.2, 0.1]),
-        AlignedF64([0.35, 0.075, 0.075, -0.075]),
-        AlignedF64([-0.075, -0.35, -0.1, -0.2]),
-        AlignedF64([-0.0625, -0.125, 0.0, f64::NAN]),
-    ];
-    const ORIGINAL_POINTS_Y_SHIFTED: [AlignedF64; Self::POINT_SIMD_COUNT] = [
-        AlignedF64([0.5, 0.5, 0.25, 0.25]),
+    const ORIGINAL_POINTS_Y0: [AlignedF64; Self::POINT_SIMD_COUNT] = [
+        AlignedF64([0.8, 0.5, 0.5, 0.613636363636364]),
+        AlignedF64([0.25, 0.25, 0.35, 0.0]),
         AlignedF64([0.0, 0.0, -0.2, -0.2]),
-        AlignedF64([0.0, 0.0, 0.25, 0.25]),
-        AlignedF64([0.5, 0.5, 0.8, f64::NAN]),
+    ];
+    const ORIGINAL_POINTS_Y1: [AlignedF64; Self::POINT_SIMD_COUNT] = [
+        AlignedF64([0.5, 0.5, 0.8, 0.25]),
+        AlignedF64([0.25, 0.613636363636364, 0.0, 0.0]),
+        AlignedF64([0.35, -0.2, -0.2, 0.0]),
     ];
     pub const CENTROID: Vec2 = Vec2::new(0.0, 5197.0 / 23580.0);
 
@@ -82,10 +78,10 @@ impl Tree {
             let mut max_y_all = _mm256_set1_pd(f64::NEG_INFINITY);
 
             for i in 0..Self::POINT_SIMD_COUNT {
-                let orig_x0 = Self::ORIGINAL_POINTS_X[i].load();
-                let orig_y0 = Self::ORIGINAL_POINTS_Y[i].load();
-                let orig_x1 = Self::ORIGINAL_POINTS_X_SHIFTED[i].load();
-                let orig_y1 = Self::ORIGINAL_POINTS_Y_SHIFTED[i].load();
+                let orig_x0 = Self::ORIGINAL_POINTS_X0[i].load();
+                let orig_y0 = Self::ORIGINAL_POINTS_Y0[i].load();
+                let orig_x1 = Self::ORIGINAL_POINTS_X1[i].load();
+                let orig_y1 = Self::ORIGINAL_POINTS_Y1[i].load();
 
                 let x0 = _mm256_fmsub_pd(cos, orig_x0, _mm256_fmsub_pd(sin, orig_y0, shift_x));
                 let y0 = _mm256_fmadd_pd(sin, orig_x0, _mm256_fmadd_pd(cos, orig_y0, shift_y));
