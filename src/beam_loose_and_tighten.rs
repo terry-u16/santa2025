@@ -9,7 +9,7 @@ use rand::{SeedableRng as _, seq::SliceRandom as _};
 use rand_pcg::Pcg64Dxsm;
 use rayon::iter::{IntoParallelIterator, ParallelIterator as _};
 
-pub fn run(high_temp: f64, low_temp: f64) -> Result<()> {
+pub fn run(high_temp: f64, low_temp: f64, beam_width: usize) -> Result<()> {
     let mut rng = Pcg64Dxsm::from_os_rng();
 
     loop {
@@ -29,15 +29,20 @@ pub fn run(high_temp: f64, low_temp: f64) -> Result<()> {
 
         for n in cases {
             let trees = &loaded_trees[n - 1];
-            let trees = run_beam(trees, high_temp, low_temp, &mut rng);
+            let trees = run_beam(trees, high_temp, low_temp, beam_width, &mut rng);
             let cand = io::Candidate::new(n, trees);
             sender.send(io::Message::Update(cand)).unwrap();
         }
     }
 }
 
-fn run_beam(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl rand::Rng) -> Vec<Tree> {
-    const BEAM_WIDTH: usize = 3;
+fn run_beam(
+    trees: &[Tree],
+    high_temp: f64,
+    low_temp: f64,
+    beam_width: usize,
+    rng: &mut impl rand::Rng,
+) -> Vec<Tree> {
     const BEAM_DEPTH: usize = 10;
     const NEIGH_COUNT: usize = 32;
 
@@ -68,7 +73,7 @@ fn run_beam(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl rand::
         }
 
         next_beam.sort_unstable();
-        next_beam.truncate(BEAM_WIDTH);
+        next_beam.truncate(beam_width);
 
         let output = next_beam
             .iter()
