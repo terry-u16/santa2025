@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::{
     annealer::{self, loose_and_tighten},
     io::{self, DATETIME_FORMAT, SUBMISSION_PATH},
@@ -48,6 +50,10 @@ fn run_beam(
     const NEIGH_COUNT: usize = 32;
 
     let n = trees.len();
+
+    // 出力が被ることがあるので避けるためのワークアラウンド
+    std::thread::sleep(Duration::from_millis(100));
+
     eprintln!("[Solving for n = {}]", n);
 
     let mut beam = vec![BeamNode::new(trees.to_vec(), vec![])];
