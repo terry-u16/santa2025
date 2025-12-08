@@ -39,6 +39,29 @@ impl<T: PartialOrd> ChangeMinMax for T {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct ConsoleLogger {
+    verbose: bool,
+}
+
+impl ConsoleLogger {
+    pub fn new(verbose: bool) -> Self {
+        Self { verbose }
+    }
+
+    pub fn println(&self, msg: &str) {
+        if self.verbose {
+            println!("{}", msg);
+        }
+    }
+
+    pub fn eprintln(&self, msg: &str) {
+        if self.verbose {
+            eprintln!("{}", msg);
+        }
+    }
+}
+
 /// 条件に従ってYes/Noを出力する
 ///
 /// # Examples

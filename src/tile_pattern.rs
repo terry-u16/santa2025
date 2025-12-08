@@ -1,5 +1,9 @@
 //! 敷き詰めパターンを求めるモジュール
+use itertools::Itertools as _;
+use ordered_float::OrderedFloat;
+
 use crate::{
+    annealer,
     common::{
         geo2d::Vec2,
         util::{binary_search_f64, ternary_search_f64},
@@ -9,6 +13,89 @@ use crate::{
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
 const EPS: f64 = 1e-6;
+
+pub fn generate_candidates(id: usize) -> Vec<Vec<Tree>> {
+    let mut candidates = vec![];
+    const CANDIDATE_COUNT: usize = 3;
+
+    for side in [true, false] {
+        for col_len in 1..=id {
+            let trees = gen_tree_rowwise(id, col_len, side);
+            let score = annealer::calc_actual_score(&trees);
+            candidates.push((trees, score));
+        }
+
+        for row_len in 1..=id {
+            let trees = gen_tree_colwise(id, row_len, side);
+            let score = annealer::calc_actual_score(&trees);
+            candidates.push((trees, score));
+        }
+    }
+
+    candidates.sort_unstable_by_key(|&(_, score)| OrderedFloat(score));
+
+    candidates
+        .into_iter()
+        .take(CANDIDATE_COUNT)
+        .map(|(trees, _)| trees)
+        .collect_vec()
+}
+
+fn gen_tree_rowwise(count: usize, col_len: usize, side: bool) -> Vec<Tree> {
+    let mut remaining = count;
+    let mut tiles = vec![];
+
+    for row in 0.. {
+        for col in 0..col_len {
+            if row % 2 == 0 {
+                tiles.push(Tile::Ordinal(Pos::new(col, row / 2)));
+            } else {
+                tiles.push(Tile::Rotated(Pos::new(col, row / 2)));
+            }
+
+            remaining -= 1;
+
+            if remaining == 0 {
+                let config = calc_best_config(&tiles, side);
+                let mut trees = tile_trees(&tiles, &config);
+                trees.sort_unstable_by_key(|t| {
+                    (OrderedFloat(t.center().y), OrderedFloat(t.center().x))
+                });
+                return trees;
+            }
+        }
+    }
+
+    unreachable!();
+}
+
+pub fn gen_tree_colwise(count: usize, row_len: usize, side: bool) -> Vec<Tree> {
+    let mut remaining = count;
+    let mut tiles = vec![];
+
+    for col in 0.. {
+        for row in 0..row_len {
+            if col % 2 == 0 {
+                tiles.push(Tile::Ordinal(Pos::new(col / 2, row)));
+            } else {
+                tiles.push(Tile::Rotated(Pos::new(col / 2, row)));
+            }
+
+            remaining -= 1;
+
+            if remaining == 0 {
+                let config = calc_best_config(&tiles, side);
+                let mut trees = tile_trees(&tiles, &config);
+                trees.sort_unstable_by_key(|t| {
+                    (OrderedFloat(t.center().x), OrderedFloat(t.center().y))
+                });
+                return trees;
+            }
+        }
+    }
+
+    unreachable!();
+}
 
 pub fn calc_best_config(tiles: &[Tile], side: bool) -> TileConfig {
     const DELTA: f64 = 1e-2;

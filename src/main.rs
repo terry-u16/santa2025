@@ -1,4 +1,5 @@
 mod annealer;
+pub mod beam;
 mod beam_loose_and_tighten;
 mod common;
 mod debug;
@@ -27,7 +28,14 @@ fn main() -> anyhow::Result<()> {
             low_temp,
             beam_width,
             beam_depth,
-        } => beam_loose_and_tighten::run(high_temp, low_temp, beam_width, beam_depth),
+            generate_tile_pattern,
+        } => beam_loose_and_tighten::run(
+            high_temp,
+            low_temp,
+            beam_width,
+            beam_depth,
+            generate_tile_pattern,
+        ),
         Commands::Debug => debug::run_debug(),
     }
 }
@@ -62,6 +70,8 @@ enum Commands {
         beam_width: usize,
         #[arg(short = 'd', long = "depth", default_value_t = 10)]
         beam_depth: usize,
+        #[arg(short = 't', long = "tile", default_value_t = false)]
+        generate_tile_pattern: bool,
     },
     Debug,
 }
