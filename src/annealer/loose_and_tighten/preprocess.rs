@@ -27,8 +27,12 @@ pub(super) fn gen_square(trees: &[Tree]) -> Square {
     Square::new(Vec2::new(center_x, center_y), l0)
 }
 
-pub(super) fn select_target_point(square: &Square, rng: &mut impl Rng) -> Vec2 {
+pub(super) fn select_target_point(square: &Square, n: usize, rng: &mut impl Rng) -> Vec2 {
     const ALPHA: i32 = 4;
+
+    // Nが小さければまんべんなく、大きければ端を重点的に選ぶようにする
+    let a = sigmoid(n);
+    let b = 1.0 - a;
 
     loop {
         let x = rng.random_range(square.min_x..square.max_x);
@@ -42,10 +46,14 @@ pub(super) fn select_target_point(square: &Square, rng: &mut impl Rng) -> Vec2 {
         assert!(0.0 <= r && r <= 1.0, "r = {}", r);
         let w = r.powi(ALPHA);
 
-        if rng.random_bool(w) {
+        if rng.random_bool(a + b * w) {
             return p;
         }
     }
+}
+
+fn sigmoid(n: usize) -> f64 {
+    1.0 / (1.0 + (9.0f64.powf((n as f64 - 50.0) / 20.0)))
 }
 
 pub(super) fn scale_square(n: usize, square: &Square, rng: &mut impl Rng) -> Square {
@@ -75,4 +83,22 @@ pub(super) fn choose_trees_to_remove(trees: &[Tree], target_point: &Vec2) -> [us
     }
 
     result
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn test_sigmoid() {
+        const EPS: f64 = 1e-6;
+        assert!((sigmoid(1) - 0.995427901).abs() < EPS);
+        assert!((sigmoid(30) - 0.9).abs() <= EPS);
+        assert!((sigmoid(40) - 0.75).abs() <= EPS);
+        assert!((sigmoid(50) - 0.5).abs() <= EPS);
+        assert!((sigmoid(60) - 0.25).abs() <= EPS);
+        assert!((sigmoid(70) - 0.1).abs() <= EPS);
+        assert!((sigmoid(150) - 1.69348E-05).abs() <= EPS);
+        assert!((sigmoid(200) - 6.96917E-08).abs() <= EPS);
+    }
 }

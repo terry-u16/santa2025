@@ -20,11 +20,19 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
     ensure!(n >= 3, "At least 3 trees are required");
 
     let square = preprocess::gen_square(trees);
-    let target_point = preprocess::select_target_point(&square, rng);
+    let target_point = preprocess::select_target_point(&square, n, rng);
     let trees_to_remove = preprocess::choose_trees_to_remove(trees, &target_point);
     let square = preprocess::scale_square(n, &square, rng);
 
-    let trees = loose::run(&trees,  square, target_point, trees_to_remove, high_temp, low_temp, rng);
+    let trees = loose::run(
+        &trees,
+        square,
+        target_point,
+        trees_to_remove,
+        high_temp,
+        low_temp,
+        rng,
+    );
     let trees = place_trees::place_trees(trees.clone(), target_point, &square, rng)?;
 
     let n = trees.len();
