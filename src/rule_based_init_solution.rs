@@ -1,6 +1,4 @@
-mod multi;
-
-use crate::annealer::{self, Env, Neighbors, State};
+use crate::annealer::{Env, Neighbors, State, calc_actual_score};
 use crate::common::annealing::SimdSelector;
 use crate::io::{Candidate, DATETIME_FORMAT};
 use crate::tile_pattern::{Pos, Tile};
@@ -8,7 +6,7 @@ use crate::{common::annealing, tree::Tree};
 use crate::{io, tile_pattern};
 use itertools::Itertools as _;
 use ordered_float::OrderedFloat;
-use rand::{Rng, SeedableRng, rng};
+use rand::{Rng, SeedableRng};
 use rand_pcg::Pcg64Dxsm;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -40,6 +38,8 @@ fn run_single(updator: &io::SolutionUpdater, high_temp: f64, low_temp: f64) -> a
         let tx = updator.sender();
 
         let handle = std::thread::spawn(move || {
+            let mut rng = Pcg64Dxsm::from_os_rng();
+
             loop {
                 // --- 共有スタックから1個 pop ---
                 let task_opt = {
@@ -49,10 +49,13 @@ fn run_single(updator: &io::SolutionUpdater, high_temp: f64, low_temp: f64) -> a
 
                 match task_opt {
                     Some(id) => {
-                        let ts = generate_initial_solution(id, &mut rng());
+                        let mut ts = generate_candidates(id);
+                        let i = rng.random_range(0..ts.len());
+                        let ts = ts.remove(i);
+
                         let ts = solve(
                             id,
-                            std::time::Duration::from_secs(id as u64 * 10),
+                            std::time::Duration::from_millis(id as u64 * 100),
                             Some(ts),
                             high_temp,
                             low_temp,
@@ -116,73 +119,39 @@ fn solve(
     state.trees
 }
 
-fn generate_initial_solution(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
-    if id == 1 || rng.random_bool(0.5) {
-        generate_initial_solution_single_block(id, rng)
-    } else {
-        multi::generate_initial_solution_multi_block(id, rng)
-    }
-}
-
-fn generate_initial_solution_single_block(id: usize, rng: &mut impl Rng) -> Vec<Tree> {
-    // ランダムにK個作って良い方を選ぶ
-    const CANDIDATE_COUNT: usize = 3;
+fn generate_candidates(id: usize) -> Vec<Vec<Tree>> {
     let mut candidates = vec![];
+    const CANDIDATE_COUNT: usize = 3;
 
-    for _ in 0..CANDIDATE_COUNT {
-        let trees = if rng.random_bool(0.5) {
-            gen_tree_rowwise(id, None, None, rng)
-        } else {
-            gen_tree_colwise(id, None, None, rng)
-        };
+    for side in [true, false] {
+        for col_len in 1..=id {
+            let trees = gen_tree_rowwise(id, col_len, side);
+            let score = calc_actual_score(&trees);
+            candidates.push((trees, score));
+        }
 
-        let score = annealer::calc_actual_score(&trees);
-        candidates.push((trees, score));
+        for row_len in 1..=id {
+            let trees = gen_tree_colwise(id, row_len, side);
+            let score = calc_actual_score(&trees);
+            candidates.push((trees, score));
+        }
     }
+
+    candidates.sort_unstable_by_key(|&(_, score)| OrderedFloat(score));
 
     candidates
         .into_iter()
-        .min_by_key(|(_, score)| OrderedFloat(*score))
-        .unwrap()
-        .0
+        .take(CANDIDATE_COUNT)
+        .map(|(trees, _)| trees)
+        .collect_vec()
 }
 
-fn gen_tree_rowwise(
-    count: usize,
-    col_len_even: Option<usize>,
-    decrement_col_len_odd: Option<bool>,
-    rng: &mut impl Rng,
-) -> Vec<Tree> {
-    let col_len_even = col_len_even.unwrap_or_else(|| {
-        let col_lower = (((count as f64).sqrt() * 0.9).round() as usize - 1).max(1);
-        let col_upper = col_lower + 2;
-        rng.random_range(col_lower..=col_upper)
-    });
-    let col_len_odd = if decrement_col_len_odd.unwrap_or_else(|| rng.random_bool(0.2)) {
-        (col_len_even - 1).max(1)
-    } else {
-        col_len_even
-    };
-
+fn gen_tree_rowwise(count: usize, col_len: usize, side: bool) -> Vec<Tree> {
     let mut remaining = count;
-    let offset = rng.random_range(0..col_len_even);
-
     let mut tiles = vec![];
 
     for row in 0.. {
-        let row_cnt = if row % 2 == 0 {
-            col_len_even
-        } else {
-            col_len_odd
-        };
-
-        for i in 0..col_len_even {
-            let col = (i + offset) % col_len_even;
-
-            if col >= row_cnt {
-                continue;
-            }
-
+        for col in 0..col_len {
             if row % 2 == 0 {
                 tiles.push(Tile::Ordinal(Pos::new(col, row / 2)));
             } else {
@@ -192,7 +161,7 @@ fn gen_tree_rowwise(
             remaining -= 1;
 
             if remaining == 0 {
-                let config = tile_pattern::calc_best_config(&tiles);
+                let config = tile_pattern::calc_best_config(&tiles, side);
                 let mut trees = tile_pattern::tile_trees(&tiles, &config);
                 trees.sort_unstable_by_key(|t| {
                     (OrderedFloat(t.center().y), OrderedFloat(t.center().x))
@@ -205,41 +174,12 @@ fn gen_tree_rowwise(
     unreachable!();
 }
 
-fn gen_tree_colwise(
-    count: usize,
-    row_len_even: Option<usize>,
-    decrement_row_len_odd: Option<bool>,
-    rng: &mut impl Rng,
-) -> Vec<Tree> {
-    let row_len_even = row_len_even.unwrap_or_else(|| {
-        let row_lower = (((count as f64).sqrt() * 0.6).round() as usize - 1).max(1);
-        let row_upper = row_lower + 2;
-        rng.random_range(row_lower..=row_upper)
-    });
-    let row_len_odd = if decrement_row_len_odd.unwrap_or_else(|| rng.random_bool(0.2)) {
-        (row_len_even - 1).max(1)
-    } else {
-        row_len_even
-    };
-
+fn gen_tree_colwise(count: usize, row_len: usize, side: bool) -> Vec<Tree> {
     let mut remaining = count;
-    let offset = rng.random_range(0..row_len_even);
     let mut tiles = vec![];
 
     for col in 0.. {
-        let col_cnt = if col % 2 == 0 {
-            row_len_even
-        } else {
-            row_len_odd
-        };
-
-        for i in 0..row_len_even {
-            let row = (i + offset) % row_len_even;
-
-            if row >= col_cnt {
-                continue;
-            }
-
+        for row in 0..row_len {
             if col % 2 == 0 {
                 tiles.push(Tile::Ordinal(Pos::new(col / 2, row)));
             } else {
@@ -249,7 +189,7 @@ fn gen_tree_colwise(
             remaining -= 1;
 
             if remaining == 0 {
-                let config = tile_pattern::calc_best_config(&tiles);
+                let config = tile_pattern::calc_best_config(&tiles, side);
                 let mut trees = tile_pattern::tile_trees(&tiles, &config);
                 trees.sort_unstable_by_key(|t| {
                     (OrderedFloat(t.center().x), OrderedFloat(t.center().y))

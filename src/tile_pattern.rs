@@ -10,7 +10,7 @@ use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
 const EPS: f64 = 1e-6;
 
-pub fn calc_best_config(tiles: &[Tile]) -> TileConfig {
+pub fn calc_best_config(tiles: &[Tile], side: bool) -> TileConfig {
     const DELTA: f64 = 1e-2;
 
     let mut best_theta = 0.0;
@@ -19,7 +19,7 @@ pub fn calc_best_config(tiles: &[Tile]) -> TileConfig {
     let mut theta = 0.0;
 
     while theta < FRAC_PI_4 {
-        let config = TileConfig::from_theta(theta);
+        let config = TileConfig::from_theta(theta, side);
         let score = calc_score(tiles, config);
 
         if score < best_score {
@@ -34,12 +34,12 @@ pub fn calc_best_config(tiles: &[Tile]) -> TileConfig {
     let next_theta = best_theta + DELTA;
 
     let prev_score = if prev_theta >= 0.0 {
-        calc_score(tiles, TileConfig::from_theta(prev_theta))
+        calc_score(tiles, TileConfig::from_theta(prev_theta, side))
     } else {
         f64::INFINITY
     };
     let next_score = if next_theta <= FRAC_PI_2 {
-        calc_score(tiles, TileConfig::from_theta(next_theta))
+        calc_score(tiles, TileConfig::from_theta(next_theta, side))
     } else {
         f64::INFINITY
     };
@@ -53,11 +53,11 @@ pub fn calc_best_config(tiles: &[Tile]) -> TileConfig {
     let best_theta = ternary_search_f64(
         left,
         right,
-        |theta| calc_score(tiles, TileConfig::from_theta(theta)),
+        |theta| calc_score(tiles, TileConfig::from_theta(theta, side)),
         EPS,
     );
 
-    let config = TileConfig::from_theta(best_theta);
+    let config = TileConfig::from_theta(best_theta, side);
     config
 }
 
@@ -105,11 +105,12 @@ pub fn calc_score(tiles: &[Tile], config: TileConfig) -> f64 {
     score
 }
 
-fn calc_x_half_offset(theta: f64) -> f64 {
+fn calc_x_half_offset(theta: f64, side: bool) -> f64 {
     assert!(0.0 <= theta && theta <= std::f64::consts::FRAC_PI_2);
     let sin = theta.sin();
     let cos = theta.cos();
-    0.15 * cos + 0.2 * sin + EPS
+    let sign = if side { 1.0 } else { -1.0 };
+    sign * 0.15 * cos + 0.2 * sin + EPS
 }
 
 fn calc_y_half_offset(theta: f64, x_half_offset: f64) -> f64 {
@@ -140,8 +141,26 @@ fn calc_x_offset(theta: f64, x_half_offset: f64, y_half_offset: f64, y_offset: f
             theta + PI,
         ),
     ];
+
+    // 単調性はなさそうなので全探索チックに
+    let mut x_ok = 2.0;
+
+    for xi in 0..=200 {
+        let x = xi as f64 * 0.01;
+        let tree1 = Tree::new(Vec2::new(x, 0.0), theta);
+        let tree2 = Tree::new(Vec2::new(x + x_half_offset, y_half_offset), theta + PI);
+
+        if trees
+            .iter()
+            .all(|t| !t.collides(&tree1) && !t.collides(&tree2))
+        {
+            x_ok = x;
+            break;
+        }
+    }
+
     let x = binary_search_f64(
-        2.0,
+        x_ok,
         0.0,
         |x| {
             let tree1 = Tree::new(Vec2::new(x, y_offset), theta);
@@ -153,10 +172,11 @@ fn calc_x_offset(theta: f64, x_half_offset: f64, y_half_offset: f64, y_offset: f
     x
 }
 
-fn calc_y_offset(theta: f64, y_half_offset: f64) -> f64 {
+fn calc_y_offset(theta: f64, y_half_offset: f64, side: bool) -> f64 {
     let sin = theta.sin();
     let cos = theta.cos();
-    -0.15 * sin + 0.2 * cos + y_half_offset
+    let sign = if side { 1.0 } else { -1.0 };
+    sign * -0.15 * sin + 0.2 * cos + y_half_offset
 }
 
 /// タイルの敷き詰め設定
@@ -170,10 +190,10 @@ pub struct TileConfig {
 }
 
 impl TileConfig {
-    pub fn from_theta(theta: f64) -> Self {
-        let x_half_offset = calc_x_half_offset(theta);
+    pub fn from_theta(theta: f64, side: bool) -> Self {
+        let x_half_offset = calc_x_half_offset(theta, side);
         let y_half_offset = calc_y_half_offset(theta, x_half_offset);
-        let y_offset = calc_y_offset(theta, y_half_offset);
+        let y_offset = calc_y_offset(theta, y_half_offset, side);
         let x_offset = calc_x_offset(theta, x_half_offset, y_half_offset, y_offset);
 
         Self {
