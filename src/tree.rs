@@ -48,24 +48,6 @@ impl Tree {
         AlignedF64([0.25, 0.613636363636364, 0.0, 0.0]),
         AlignedF64([0.35, -0.2, -0.2, 0.0]),
     ];
-    const POINT_COUNT: usize = 15;
-    const ORIGINAL_POINTS: [Vec2; Self::POINT_COUNT] = [
-        Vec2::new(0.0, 0.8),
-        Vec2::new(0.125, 0.5),
-        Vec2::new(0.0625, 0.5),
-        Vec2::new(0.2, 0.25),
-        Vec2::new(0.1, 0.25),
-        Vec2::new(0.35, 0.0),
-        Vec2::new(0.075, 0.0),
-        Vec2::new(0.075, -0.2),
-        Vec2::new(-0.075, -0.2),
-        Vec2::new(-0.075, 0.0),
-        Vec2::new(-0.35, 0.0),
-        Vec2::new(-0.1, 0.25),
-        Vec2::new(-0.2, 0.25),
-        Vec2::new(-0.0625, 0.5),
-        Vec2::new(-0.125, 0.5),
-    ];
     pub const CENTROID: Vec2 = Vec2::new(0.0, 5197.0 / 23580.0);
 
     pub fn new(center: Vec2, rotation: f64) -> Self {
@@ -181,15 +163,6 @@ impl Tree {
 
     pub fn max_y(&self) -> f64 {
         self.max_y
-    }
-
-    pub fn calc_points(&self) -> [Vec2; Self::POINT_COUNT] {
-        let (sin, cos) = self.rotation.sin_cos();
-        Self::ORIGINAL_POINTS.map(|p| {
-            let x = cos * p.x - sin * p.y + self.center.x;
-            let y = sin * p.x + cos * p.y + self.center.y;
-            Vec2::new(x, y)
-        })
     }
 
     pub fn calc_centroid(&self) -> Vec2 {

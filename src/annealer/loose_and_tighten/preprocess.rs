@@ -69,13 +69,8 @@ pub(super) fn choose_trees_to_remove(trees: &[Tree], target_point: &Vec2) -> [us
     let dists_sq = trees
         .iter()
         .map(|t| {
-            let dist_sq = t
-                .calc_points()
-                .iter()
-                .map(|p| p.dist_sq(target_point))
-                .min_by_key(|&d| OrderedFloat(d))
-                .unwrap();
-            dist_sq
+            let centroid = t.center() + Tree::CENTROID.rotate(t.rotation());
+            centroid.dist_sq(target_point)
         })
         .collect_vec();
     let mut indices = (0..trees.len()).collect_vec();
