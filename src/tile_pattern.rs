@@ -16,7 +16,7 @@ const EPS: f64 = 1e-6;
 
 pub fn generate_candidates(id: usize) -> Vec<Vec<Tree>> {
     let mut candidates = vec![];
-    const CANDIDATE_COUNT: usize = 3;
+    const CANDIDATE_COUNT: usize = 2;
 
     for side in [true, false] {
         for col_len in 1..=id {
