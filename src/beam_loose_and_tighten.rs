@@ -1,14 +1,16 @@
 use std::time::Duration;
 
 use crate::{
+    annealer::{Env, Neighbors, State},
     beam,
+    common::annealing::{self, SimdSelector},
     io::{self, DATETIME_FORMAT, SUBMISSION_PATH},
     tile_pattern,
     tree::Tree,
 };
 use anyhow::{Context as _, Result};
 use itertools::Itertools;
-use rand::{SeedableRng as _, seq::SliceRandom as _};
+use rand::{Rng, SeedableRng as _, seq::SliceRandom as _};
 use rand_pcg::Pcg64Dxsm;
 
 pub fn run(
@@ -41,7 +43,24 @@ pub fn run(
 
             let trees = if generate_tile_pattern {
                 println!("Generating tile pattern for n = {}", n);
-                generate_initial_solution(n, &mut rng)
+                let trees = generate_initial_solution(n, &mut rng);
+
+                let start_temp = high_temp;
+                let end_temp = low_temp;
+                let env = Env::new(n, start_temp, end_temp);
+                let mut rng = Pcg64Dxsm::from_os_rng();
+                let state = State::new(&env, trees);
+
+                let (state, _) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
+                    &env,
+                    state,
+                    env.start_temp,
+                    env.end_temp,
+                    Duration::from_millis(n as u64 * 100),
+                    rng.random(),
+                );
+
+                state.trees
             } else {
                 println!("Using initial solution from loaded_trees for n = {}", n);
                 loaded_trees[n - 1].clone()
