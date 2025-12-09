@@ -48,11 +48,11 @@ N本の木の $(x_i, y_i, \theta_i)$ をシンプルに持つ。
 
 $$
 \left\{
-    \begin{align*}
+    \begin{aligned}
         x_i' &\sim \mathcal{N}(x_i, \sigma^2) \\
         y_i' &\sim \mathcal{N}(y_i, \sigma^2) \\
         \theta_i' &\sim \mathcal{N}(\theta_i, \pi\sigma^2)
-    \end{align*}
+    \end{aligned}
 \right.
 $$
 
@@ -107,12 +107,12 @@ $$
 
 $$
 \left\{
-    \begin{align*}
+    \begin{aligned}
         \alpha &= \frac 1 {1+\exp(-\gamma(x-\delta))} \\
         \beta &= 4 \\
         \gamma &= -\frac {\ln 9}{10} \\
         \delta &= 50
-    \end{align*}
+    \end{aligned}
 \right.
 $$
 
@@ -136,11 +136,11 @@ $$
 
 $$
 \left\{
-    \begin{align*}
+    \begin{aligned}
         x_i' &\sim \mathcal{N}(x^*, \sigma^2) \\
         y_i' &\sim \mathcal{N}(y^*, \sigma^2) \\
         \theta_i' & \sim \mathrm{Uniform}(0, 360)
-    \end{align*}
+    \end{aligned}
 \right.
 $$
 
