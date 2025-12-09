@@ -47,13 +47,11 @@ N本の木の $(x_i, y_i, \theta_i)$ をシンプルに持つ。
 木 $i$ の状態が $(x_i, y_i, \theta_i)$ だったとき、新しい状態 $(x_i', y_i', \theta_i')$ を以下のようにサンプリングする。
 
 $$
-\left\{
-    \begin{aligned}
-        x_i' &\sim \mathcal{N}(x_i, \sigma^2) \\
-        y_i' &\sim \mathcal{N}(y_i, \sigma^2) \\
-        \theta_i' &\sim \mathcal{N}(\theta_i, \pi\sigma^2)
-    \end{aligned}
-\right.
+\begin{cases}
+    x_i' \sim \mathcal{N}(x_i, \sigma^2) \\
+    y_i' \sim \mathcal{N}(y_i, \sigma^2) \\
+    \theta_i' \sim \mathcal{N}(\theta_i, \pi\sigma^2)
+\end{cases}
 $$
 
 ここで、 $\sigma$ は焼きなましの温度を $T$ として $\sigma = 30T$ とする。係数は感覚。デカすぎる気もするが実験したらなぜかこれが良さげだった。バグってないよね……？
@@ -106,14 +104,12 @@ $$
 の確率で受理することにした。ここで、
 
 $$
-\left\{
-    \begin{aligned}
-        \alpha &= \frac 1 {1+\exp(-\gamma(x-\delta))} \\
-        \beta &= 4 \\
-        \gamma &= -\frac {\ln 9}{10} \\
-        \delta &= 50
-    \end{aligned}
-\right.
+\begin{cases}
+    \alpha = \frac 1 {1+\exp(-\gamma(x-\delta))} \\
+    \beta = 4 \\
+    \gamma = -\frac {\ln 9}{10} \\
+    \delta = 50
+\end{cases}
 $$
 
 としている。ただnagissパターンを見ると割と中心付近も弄った方が良いケースがありそうなので、サンプリングは改善の余地があるかも。
@@ -135,13 +131,11 @@ $$
 基準点の座標を $(x^*, y^*)$ として、
 
 $$
-\left\{
-    \begin{aligned}
-        x_i' &\sim \mathcal{N}(x^*, \sigma^2) \\
-        y_i' &\sim \mathcal{N}(y^*, \sigma^2) \\
-        \theta_i' & \sim \mathrm{Uniform}(0, 360)
-    \end{aligned}
-\right.
+\begin{cases}
+    x_i' \sim \mathcal{N}(x^*, \sigma^2) \\
+    y_i' \sim \mathcal{N}(y^*, \sigma^2) \\
+    \theta_i' \sim \mathrm{Uniform}(0, 360)
+\end{cases}
 $$
 
 でサンプリングする。木同士が衝突するペアは棄却し、衝突しないものが見つかれば採用する。全然見つからない場合は諦める。
