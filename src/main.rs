@@ -11,6 +11,8 @@ mod tree;
 
 use clap::{Parser as _, Subcommand};
 
+use crate::io::SUBMISSION_PATH;
+
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
@@ -18,23 +20,27 @@ fn main() -> anyhow::Result<()> {
         Commands::Iter {
             high_temp,
             low_temp,
-        } => iterative_annealing::run(high_temp, low_temp),
+            path,
+        } => iterative_annealing::run(high_temp, low_temp, &path),
         Commands::Rule {
             high_temp,
             low_temp,
-        } => rule_based_init_solution::run(high_temp, low_temp),
+            path,
+        } => rule_based_init_solution::run(high_temp, low_temp, &path),
         Commands::Beam {
             high_temp,
             low_temp,
             beam_width,
             beam_depth,
             generate_tile_pattern,
+            path,
         } => beam_loose_and_tighten::run(
             high_temp,
             low_temp,
             beam_width,
             beam_depth,
             generate_tile_pattern,
+            &path,
         ),
         Commands::Debug => debug::run_debug(),
     }
@@ -54,12 +60,16 @@ enum Commands {
         high_temp: f64,
         #[arg(short, long, default_value_t = 1e-6)]
         low_temp: f64,
+        #[arg(short, long, default_value = SUBMISSION_PATH)]
+        path: String,
     },
     Rule {
         #[arg(short, long, default_value_t = 1e-3)]
         high_temp: f64,
         #[arg(short, long, default_value_t = 1e-6)]
         low_temp: f64,
+        #[arg(short, long, default_value = SUBMISSION_PATH)]
+        path: String,
     },
     Beam {
         #[arg(short, long, default_value_t = 1e-3)]
@@ -72,6 +82,8 @@ enum Commands {
         beam_depth: usize,
         #[arg(short = 't', long = "tile", default_value_t = false)]
         generate_tile_pattern: bool,
+        #[arg(short, long, default_value = SUBMISSION_PATH)]
+        path: String,
     },
     Debug,
 }

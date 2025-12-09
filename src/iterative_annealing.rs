@@ -1,6 +1,6 @@
 use crate::annealer::{Env, Neighbors, State, loose_and_tighten};
 use crate::common::annealing::SimdSelector;
-use crate::io::{self, Candidate, DATETIME_FORMAT, SUBMISSION_PATH};
+use crate::io::{self, Candidate, DATETIME_FORMAT};
 use crate::{common::annealing, tree::Tree};
 use anyhow::Context as _;
 use itertools::Itertools;
@@ -10,7 +10,7 @@ use rand_pcg::Pcg64Dxsm;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-pub fn run(high_temp: f64, low_temp: f64) -> anyhow::Result<()> {
+pub fn run(high_temp: f64, low_temp: f64, path: &str) -> anyhow::Result<()> {
     loop {
         let datetime = time::OffsetDateTime::now_local()
             .unwrap()
@@ -19,8 +19,8 @@ pub fn run(high_temp: f64, low_temp: f64) -> anyhow::Result<()> {
         println!("[{}] Start solving...", datetime);
 
         // loaded_treesは最新じゃないかもしれないけど許して
-        let loaded_trees = io::load(SUBMISSION_PATH).context("Failed to load trees")?;
-        let updater = io::SolutionUpdater::new(SUBMISSION_PATH)?;
+        let loaded_trees = io::load(path).context("Failed to load trees")?;
+        let updater = io::SolutionUpdater::new(path)?;
         run_single(&updater, &loaded_trees, high_temp, low_temp)?;
     }
 }
@@ -34,7 +34,7 @@ fn run_single(
     let num_threads = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4);
-    let tasks = (0..10).flat_map(|_| 6..=200).collect_vec();
+    let tasks = (6..=200).collect_vec();
     let tasks = Arc::new(Mutex::new(tasks));
 
     let mut handles = Vec::new();
