@@ -4,7 +4,7 @@ use crate::{
     annealer::{Env, Neighbors, State},
     beam,
     common::annealing::{self, SimdSelector},
-    io::{self, DATETIME_FORMAT, SUBMISSION_PATH},
+    io::{self, DATETIME_FORMAT},
     tile_pattern,
     tree::Tree,
 };
@@ -19,6 +19,7 @@ pub fn run(
     beam_width: usize,
     beam_depth: usize,
     generate_tile_pattern: bool,
+    path: &str,
 ) -> Result<()> {
     let mut rng = Pcg64Dxsm::from_os_rng();
 
@@ -30,8 +31,8 @@ pub fn run(
         println!("[{}] Start solving...", datetime);
 
         // loaded_treesは最新じゃないかもしれないけど許して
-        let loaded_trees = io::load(SUBMISSION_PATH).context("Failed to load trees")?;
-        let updater = io::SolutionUpdater::new(SUBMISSION_PATH)?;
+        let loaded_trees = io::load(path).context("Failed to load trees")?;
+        let updater = io::SolutionUpdater::new(path)?;
         let sender = updater.sender();
 
         let mut cases = (4..=200).collect_vec();

@@ -9,8 +9,8 @@ use rand_pcg::Pcg64Dxsm;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-pub fn run(high_temp: f64, low_temp: f64) -> anyhow::Result<()> {
-    let updater = io::SolutionUpdater::new(io::SUBMISSION_PATH)?;
+pub fn run(high_temp: f64, low_temp: f64, path: &str) -> anyhow::Result<()> {
+    let updater = io::SolutionUpdater::new(path)?;
 
     loop {
         let datetime = time::OffsetDateTime::now_local()
