@@ -1,10 +1,9 @@
-use crate::annealer::{Env, Neighbors, State, loose_and_tighten};
+use crate::annealer::{Env, Neighbors, State};
 use crate::common::annealing::SimdSelector;
 use crate::io::{self, Candidate, DATETIME_FORMAT};
 use crate::{common::annealing, tree::Tree};
 use anyhow::Context as _;
 use itertools::Itertools;
-use owo_colors::OwoColorize;
 use rand::{Rng, SeedableRng};
 use rand_pcg::Pcg64Dxsm;
 use std::sync::{Arc, Mutex};
@@ -45,8 +44,6 @@ fn run_single(
         let sender = updater.sender();
 
         let handle = std::thread::spawn(move || {
-            let mut rng = Pcg64Dxsm::from_os_rng();
-
             loop {
                 // --- 共有スタックから1個 pop ---
                 let task_opt = {
@@ -57,17 +54,14 @@ fn run_single(
                 match task_opt {
                     Some(id) => {
                         let ts = &loaded_trees[id - 1];
-                        let ts = match loose_and_tighten::run(ts, high_temp, low_temp, &mut rng) {
-                            Ok(ts) => ts,
-                            Err(e) => {
-                                eprintln!(
-                                    "{}",
-                                    format!("Failed to run loose_and_tighten for id {}: {}", id, e)
-                                        .dimmed()
-                                );
-                                continue;
-                            }
-                        };
+                        let ts = solve(
+                            id,
+                            std::time::Duration::from_millis(id as u64 * 1000),
+                            Some(ts.clone()),
+                            high_temp,
+                            low_temp,
+                            false,
+                        );
 
                         let cand = Candidate::new(id, ts);
                         sender
@@ -92,7 +86,6 @@ fn run_single(
     Ok(())
 }
 
-#[allow(dead_code)]
 fn solve(
     id: usize,
     duration: Duration,
