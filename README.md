@@ -134,7 +134,7 @@ $$
 \begin{cases}
     x_i' \sim \mathcal{N}(x^{\ast}, \sigma^2) \\
     y_i' \sim \mathcal{N}(y^{\ast}, \sigma^2) \\
-    \theta_i' \sim \mathrm{Uniform}(0, 360)
+    \theta_i' \sim \mathrm{Uniform}(0, 2\pi)
 \end{cases}
 $$
 
