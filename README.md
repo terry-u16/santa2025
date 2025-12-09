@@ -105,7 +105,7 @@ $$
 
 $$
 \begin{cases}
-    \alpha = \frac 1 {1+\exp(-\gamma(x-\delta))} \\
+    \alpha = \frac 1 {1+\exp(-\gamma(N-\delta))} \\
     \beta = 4 \\
     \gamma = -\frac {\ln 9}{10} \\
     \delta = 50
