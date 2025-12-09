@@ -128,12 +128,12 @@ $$
 
 #### 木の配置
 
-基準点の座標を $(x^*, y^*)$ として、
+基準点の座標を $(x^{\ast}, y^{\ast})$ として、
 
 $$
 \begin{cases}
-    x_i' \sim \mathcal{N}(x^*, \sigma^2) \\
-    y_i' \sim \mathcal{N}(y^*, \sigma^2) \\
+    x_i' \sim \mathcal{N}(x^{\ast}, \sigma^2) \\
+    y_i' \sim \mathcal{N}(y^{\ast}, \sigma^2) \\
     \theta_i' \sim \mathrm{Uniform}(0, 360)
 \end{cases}
 $$
