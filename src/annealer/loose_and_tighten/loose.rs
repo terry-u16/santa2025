@@ -18,7 +18,7 @@ pub(super) fn run(
     trees: &[Tree],
     square: Square,
     target_point: Vec2,
-    trees_to_remove: [usize; 2],
+    trees_to_remove: Vec<usize>,
     high_temp: f64,
     low_temp: f64,
     rng: &mut impl Rng,
@@ -63,7 +63,7 @@ pub struct Env {
     pub end_temp: f64,
     target_point: Vec2,
     square: Square,
-    trees_to_remove: [usize; 2],
+    trees_to_remove: Vec<usize>,
 }
 
 impl Env {
@@ -73,9 +73,9 @@ impl Env {
         end_temp: f64,
         target_point: Vec2,
         square: Square,
-        trees_to_remove: [usize; 2],
+        trees_to_remove: Vec<usize>,
     ) -> Self {
-        let n = n - 2;
+        let n = n - trees_to_remove.len();
 
         Self {
             n,

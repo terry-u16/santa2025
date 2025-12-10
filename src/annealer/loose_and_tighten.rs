@@ -21,7 +21,8 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
 
     let square = preprocess::gen_square(trees);
     let target_point = preprocess::select_target_point(&square, n, rng);
-    let trees_to_remove = preprocess::choose_trees_to_remove(trees, &target_point);
+    let remove_count = if rng.random_bool(0.8) { 2 } else { 3 };
+    let trees_to_remove = preprocess::choose_trees_to_remove(trees, &target_point, remove_count);
     let square = preprocess::scale_square(n, &square, rng);
 
     let trees = loose::run(
@@ -33,7 +34,7 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
         low_temp,
         rng,
     );
-    let trees = place_trees::place_trees(trees.clone(), target_point, &square, rng)?;
+    let trees = place_trees::place_trees(trees.clone(), target_point, &square, remove_count, rng)?;
 
     let n = trees.len();
     let env = annealer::Env::new(n, high_temp, low_temp);
@@ -96,5 +97,12 @@ impl Square {
             center: self.center,
             half_l,
         }
+    }
+
+    fn contains(&self, tree: &Tree) -> bool {
+        tree.min_x() >= self.min_x
+            && tree.max_x() <= self.max_x
+            && tree.min_y() >= self.min_y
+            && tree.max_y() <= self.max_y
     }
 }

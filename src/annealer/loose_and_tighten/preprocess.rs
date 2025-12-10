@@ -65,7 +65,11 @@ pub(super) fn scale_square(n: usize, square: &Square, rng: &mut impl Rng) -> Squ
     square.scale(scale)
 }
 
-pub(super) fn choose_trees_to_remove(trees: &[Tree], target_point: &Vec2) -> [usize; 2] {
+pub(super) fn choose_trees_to_remove(
+    trees: &[Tree],
+    target_point: &Vec2,
+    remove_count: usize,
+) -> Vec<usize> {
     let dists_sq = trees
         .iter()
         .map(|t| {
@@ -74,13 +78,10 @@ pub(super) fn choose_trees_to_remove(trees: &[Tree], target_point: &Vec2) -> [us
         })
         .collect_vec();
     let mut indices = (0..trees.len()).collect_vec();
-    indices.select_nth_unstable_by_key(1, |&d| OrderedFloat(dists_sq[d]));
+    indices.select_nth_unstable_by_key(remove_count, |&d| OrderedFloat(dists_sq[d]));
 
-    let mut result = [indices[0], indices[1]];
-
-    if result[0] > result[1] {
-        result.swap(0, 1);
-    }
+    let mut result = indices[..remove_count].to_vec();
+    result.sort_unstable();
 
     result
 }
