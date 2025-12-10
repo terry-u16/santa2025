@@ -32,6 +32,7 @@ fn main() -> anyhow::Result<()> {
             low_temp,
             beam_width,
             beam_depth,
+            neigh_count,
             generate_tile_pattern,
             path,
         } => beam_loose_and_tighten::run(
@@ -39,6 +40,7 @@ fn main() -> anyhow::Result<()> {
             low_temp,
             beam_width,
             beam_depth,
+            neigh_count,
             generate_tile_pattern,
             &path,
         ),
@@ -80,6 +82,8 @@ enum Commands {
         beam_width: usize,
         #[arg(short = 'd', long = "depth", default_value_t = 10)]
         beam_depth: usize,
+        #[arg(short = 'n', long = "neigh", default_value_t = 16)]
+        neigh_count: usize,
         #[arg(short = 't', long = "tile", default_value_t = false)]
         generate_tile_pattern: bool,
         #[arg(short, long, default_value = SUBMISSION_PATH)]

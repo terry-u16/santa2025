@@ -15,34 +15,32 @@ pub fn run_beam(
     low_temp: f64,
     beam_width: usize,
     beam_depth: usize,
-    rng: &mut impl rand::Rng,
+    neigh_count: usize,
 ) -> Vec<Tree> {
-    const NEIGH_COUNT: usize = 32;
-
     let n = trees.len();
-
     eprintln!("[Solving for n = {}]", n);
 
     let mut beam = vec![BeamNode::new(trees.to_vec(), vec![])];
     let mut best_node = beam[0].clone();
-    eprintln!("turn 0: {:.6}", beam[0].score);
+    eprintln!("turn 0: {}", (beam[0].score * 1e6).round() as i64);
 
     for turn in 1..=beam_depth {
-        let mut next_beam = vec![];
+        let neigh_count = neigh_count * beam_width / beam.len();
 
-        for node in beam.iter() {
-            let seeds = (0..NEIGH_COUNT).map(|_| rng.random()).collect_vec();
-            let neighbors = seeds
-                .into_par_iter()
-                .map(|seed| {
-                    let mut rng = Pcg64Dxsm::seed_from_u64(seed);
-                    loose_and_tighten::run(&node.trees, high_temp, low_temp, &mut rng).ok()
-                })
-                .flatten()
-                .map(|trees| BeamNode::new(trees, node.score_history.clone()))
-                .collect::<Vec<_>>();
-            next_beam.extend(neighbors);
-        }
+        let mut next_beam = beam
+            .iter()
+            .flat_map(|node| (0..neigh_count).map(move |_| node))
+            .rev() // 良さげなノードを並列スレッド数が少ない状態で処理できると嬉しい
+            .collect_vec()
+            .into_par_iter()
+            .map(|node| {
+                let mut rng = Pcg64Dxsm::from_os_rng();
+                loose_and_tighten::run(&node.trees, high_temp, low_temp, &mut rng)
+                    .ok()
+                    .map(|trees| BeamNode::new(trees, node.score_history.clone()))
+            })
+            .flatten()
+            .collect::<Vec<_>>();
 
         if next_beam.is_empty() {
             println!("No node found, stopping beam search.");
@@ -54,7 +52,7 @@ pub fn run_beam(
 
         let output = next_beam
             .iter()
-            .map(|node| format!("{:.6}", node.score))
+            .map(|node| format!("{}", (node.score * 1e6).round() as i64))
             .join(", ");
         eprintln!("turn {}: {}", turn, output);
 
@@ -68,7 +66,7 @@ pub fn run_beam(
     let history = best_node
         .score_history
         .iter()
-        .map(|s| format!("{:.6}", s))
+        .map(|s| format!("{}", (s * 1e6).round() as i64))
         .join(" -> ");
     eprintln!("{}", format!("best history: {}", history).yellow());
 

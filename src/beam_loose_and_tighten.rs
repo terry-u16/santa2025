@@ -18,6 +18,7 @@ pub fn run(
     low_temp: f64,
     beam_width: usize,
     beam_depth: usize,
+    neigh_count: usize,
     generate_tile_pattern: bool,
     path: &str,
 ) -> Result<()> {
@@ -68,7 +69,12 @@ pub fn run(
             };
 
             let trees = beam::run_beam(
-                &trees, high_temp, low_temp, beam_width, beam_depth, &mut rng,
+                &trees,
+                high_temp,
+                low_temp,
+                beam_width,
+                beam_depth,
+                neigh_count,
             );
             let cand = io::Candidate::new(n, trees);
             sender.send(io::Message::Update(cand)).unwrap();

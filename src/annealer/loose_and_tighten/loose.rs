@@ -39,7 +39,7 @@ pub(super) fn run(
         state,
         env.start_temp,
         env.end_temp,
-        std::time::Duration::from_millis(1000),
+        std::time::Duration::from_millis(env.n as u64 * 5),
         rng.random(),
     );
     //eprintln!("{}", stats);

@@ -58,9 +58,9 @@ fn sigmoid(n: usize) -> f64 {
 
 pub(super) fn scale_square(n: usize, square: &Square, rng: &mut impl Rng) -> Square {
     let scale = if n <= 40 {
-        rng.random_range(1.05f64..1.2)
+        rng.random_range(1.05f64..1.15)
     } else {
-        rng.random_range(1.025f64..1.1)
+        rng.random_range(1.025f64..1.08)
     };
     square.scale(scale)
 }
