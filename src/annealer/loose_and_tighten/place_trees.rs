@@ -35,18 +35,20 @@ pub(super) fn place_trees(
             for i in 0..candidates.len() {
                 let tree1 = &candidates[i];
 
-                if !tree1.maybe_collides_scalar(
+                if tree1.maybe_collides_scalar(
                     tree0.min_x(),
                     tree0.max_x(),
                     tree0.min_y(),
                     tree0.max_y(),
-                ) && !tree1.collides(&tree0)
+                ) && tree1.collides(&tree0)
                 {
-                    trees.push(tree1.clone());
-                    trees.push(tree0.clone());
-
-                    return Ok(trees);
+                    continue;
                 }
+
+                trees.push(tree1.clone());
+                trees.push(tree0.clone());
+
+                return Ok(trees);
             }
 
             candidates.push(tree0);
