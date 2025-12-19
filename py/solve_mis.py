@@ -2,10 +2,12 @@
 """
 stdin から JSON を受け取り、最大独立集合（MIS）を OR-Tools CP-SAT で解いて
 結果を stdout に JSON で返す。
+独立集合の大きさが m 以上の解が見つかったら即打ち切る。
 
 入力(JSON, stdin):
   {
     "n": <int>,                    # 頂点数
+    "m": <int>,                    # 選びたい頂点数
     "edges": [[i, j], [i, j], ...] # 衝突辺（0-based）。i<j推奨
   }
 
@@ -24,7 +26,7 @@ from ortools.sat.python import cp_model
 
 
 def solve_mis(n: int, m: int, edges: list[tuple[int, int]], time_limit: float, workers: int, log: bool):
-    """MISを時間制限付きで解く（最適証明まで行かなくても最良解を返す）。"""
+    """MISを時間制限付きで解く（M本置ける解が見つかったら終わり）。"""
     model = cp_model.CpModel()
 
     # x[i]=1 なら頂点 i を選ぶ
