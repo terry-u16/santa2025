@@ -55,12 +55,7 @@ pub fn calc_tree_placement(
 
     match out.status_enum() {
         Ok(CpSatStatus::Optimal) | Ok(CpSatStatus::Feasible) => {
-            anyhow::ensure!(
-                out.selected.len() >= needed_count,
-                "Not enough trees selected"
-            );
-
-            out.selected.truncate(needed_count);
+            assert_eq!(out.selected.len(), needed_count);
 
             let trees = out
                 .selected
