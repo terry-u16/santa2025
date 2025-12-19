@@ -38,10 +38,10 @@ pub(super) fn scale_square(n: usize, square: &Square, rng: &mut impl Rng) -> Squ
         rng.random_range(1.03f64..1.06)
     } else if n <= 60 {
         rng.random_range(1.02f64..1.04)
-    } else if n <= 120 {
+    } else if n <= 150 {
         rng.random_range(1.015f64..1.03)
     } else {
-        rng.random_range(1.01f64..1.02)
+        rng.random_range(1.01f64..1.025)
     };
 
     square.scale(scale)
