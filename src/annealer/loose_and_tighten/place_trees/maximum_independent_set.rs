@@ -45,13 +45,18 @@ pub fn calc_tree_placement(
     let mut stdout = child.stdout.take().expect("stdout");
     let mut buf = String::new();
     stdout.read_to_string(&mut buf)?;
-    let out: MisOutput = serde_json::from_str(buf.trim())?;
+    let mut out: MisOutput = serde_json::from_str(buf.trim())?;
 
     anyhow::ensure!(child.wait()?.success(), "MIS solver process failed");
 
     match out.status_enum() {
         Ok(CpSatStatus::Optimal) | Ok(CpSatStatus::Feasible) => {
-            assert_eq!(out.selected.len(), needed_count);
+            anyhow::ensure!(
+                out.selected.len() >= needed_count,
+                "Not enough trees selected"
+            );
+
+            out.selected.truncate(needed_count);
 
             let trees = out
                 .selected
