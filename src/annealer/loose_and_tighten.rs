@@ -51,7 +51,7 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
 
     //eprintln!("{}", stats);
 
-    Ok(state.trees)
+    Ok(state.trees().clone())
 }
 
 #[derive(Debug, Clone, Copy)]

@@ -1,8 +1,8 @@
 pub mod loose_and_tighten;
 
 use crate::common::random::RandExtension;
-use crate::common::simd::AlignedF64;
 use crate::neighbors;
+use crate::tree::TreeSet;
 use crate::{
     common::annealing::{self, SingleScore},
     common::geo2d::Vec2,
@@ -11,7 +11,6 @@ use crate::{
 use rand::Rng;
 use rand_distr::Distribution as _;
 use rand_distr::Normal;
-use std::arch::x86_64::{_mm256_max_pd, _mm256_min_pd, _mm256_set1_pd};
 use std::f64::consts::PI;
 
 pub fn calc_actual_score(trees: &[Tree]) -> f64 {
@@ -72,41 +71,18 @@ impl Env {
 
 #[derive(Clone)]
 pub struct State {
-    pub trees: Vec<Tree>,
-    min_x: Vec<AlignedF64>,
-    max_x: Vec<AlignedF64>,
-    min_y: Vec<AlignedF64>,
-    max_y: Vec<AlignedF64>,
+    trees: TreeSet,
     iter: u64,
     neigh_scale: f64,
 }
 
 impl State {
     pub fn new(env: &Env, trees: Vec<Tree>) -> Self {
-        let n = env.n;
-
-        let mut min_x = vec![AlignedF64([f64::INFINITY; 4]); (n + 3) / 4];
-        let mut max_x = vec![AlignedF64([f64::NEG_INFINITY; 4]); (n + 3) / 4];
-        let mut min_y = vec![AlignedF64([f64::INFINITY; 4]); (n + 3) / 4];
-        let mut max_y = vec![AlignedF64([f64::NEG_INFINITY; 4]); (n + 3) / 4];
-
-        for (i, tree) in trees.iter().enumerate() {
-            let ii = i / 4;
-            let jj = i % 4;
-            min_x[ii].0[jj] = tree.min_x();
-            max_x[ii].0[jj] = tree.max_x();
-            min_y[ii].0[jj] = tree.min_y();
-            max_y[ii].0[jj] = tree.max_y();
-        }
-
+        let trees = TreeSet::new(trees);
         let scale = env.start_temp;
 
         Self {
             trees,
-            min_x,
-            max_x,
-            min_y,
-            max_y,
             iter: 0,
             neigh_scale: scale,
         }
@@ -132,80 +108,12 @@ impl State {
         Self::new(env, trees)
     }
 
+    pub fn trees(&self) -> &Vec<Tree> {
+        self.trees.trees()
+    }
+
     pub fn calc_score(&self, _env: &Env) -> f64 {
-        unsafe { self.calc_score_inner() }
-    }
-
-    #[target_feature(enable = "avx,avx2")]
-    unsafe fn calc_score_inner(&self) -> f64 {
-        let mut min_x = _mm256_set1_pd(f64::INFINITY);
-        let mut max_x = _mm256_set1_pd(f64::NEG_INFINITY);
-        let mut min_y = _mm256_set1_pd(f64::INFINITY);
-        let mut max_y = _mm256_set1_pd(f64::NEG_INFINITY);
-
-        let n_chunks = self.min_x.len();
-
-        for chunk_index in 0..n_chunks {
-            let min_x_chunk = self.min_x[chunk_index].load();
-            let max_x_chunk = self.max_x[chunk_index].load();
-            let min_y_chunk = self.min_y[chunk_index].load();
-            let max_y_chunk = self.max_y[chunk_index].load();
-
-            min_x = _mm256_min_pd(min_x, min_x_chunk);
-            max_x = _mm256_max_pd(max_x, max_x_chunk);
-            min_y = _mm256_min_pd(min_y, min_y_chunk);
-            max_y = _mm256_max_pd(max_y, max_y_chunk);
-        }
-
-        let min_x: AlignedF64 = min_x.into();
-        let max_x: AlignedF64 = max_x.into();
-        let min_y: AlignedF64 = min_y.into();
-        let max_y: AlignedF64 = max_y.into();
-
-        let min_x = min_x.0.iter().cloned().fold(f64::INFINITY, f64::min);
-        let max_x = max_x.0.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-        let min_y = min_y.0.iter().cloned().fold(f64::INFINITY, f64::min);
-        let max_y = max_y.0.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-
-        let lx = max_x - min_x;
-        let ly = max_y - min_y;
-        let l = lx.max(ly);
-        l
-    }
-
-    #[target_feature(enable = "avx,avx2")]
-    unsafe fn check_collision(&self, new_tree: &Tree, skip_index: usize) -> bool {
-        let n_chunks = self.min_x.len();
-
-        for chunk_index in 0..n_chunks {
-            let min_x_chunk = &self.min_x[chunk_index];
-            let max_x_chunk = &self.max_x[chunk_index];
-            let min_y_chunk = &self.min_y[chunk_index];
-            let max_y_chunk = &self.max_y[chunk_index];
-
-            let collision_mask =
-                new_tree.maybe_collides(min_x_chunk, max_x_chunk, min_y_chunk, max_y_chunk);
-
-            if collision_mask == 0 {
-                continue;
-            }
-
-            for j in 0..4 {
-                let tree_index = chunk_index * 4 + j;
-
-                if ((collision_mask >> j) & 1 == 0) || chunk_index * 4 + j == skip_index {
-                    continue;
-                }
-
-                let other_tree = &self.trees[tree_index];
-
-                if new_tree.collides(other_tree) {
-                    return true;
-                }
-            }
-        }
-
-        false
+        self.trees.calc_edge_len()
     }
 
     fn update_neigh_scale_if_needed(&mut self, env: &Env, progress: f64) {
@@ -275,7 +183,7 @@ impl annealing::Neighbor for MoveSingle {
 
         let new_tree = Tree::new(new_center, new_rotation);
 
-        if unsafe { state.check_collision(&new_tree, tree_index) } {
+        if state.trees.check_collision(&new_tree, Some(tree_index)) {
             return None;
         }
 
@@ -287,27 +195,15 @@ impl annealing::Neighbor for MoveSingle {
     }
 
     fn preprocess(&mut self, _env: &Self::Env, state: &mut Self::State) {
-        let ii = self.tree_index / 4;
-        let jj = self.tree_index % 4;
-
-        state.min_x[ii].0[jj] = self.new_tree.min_x();
-        state.max_x[ii].0[jj] = self.new_tree.max_x();
-        state.min_y[ii].0[jj] = self.new_tree.min_y();
-        state.max_y[ii].0[jj] = self.new_tree.max_y();
+        state.trees.set_tree(self.tree_index, self.new_tree);
     }
 
-    fn postprocess(self, _env: &Self::Env, state: &mut Self::State) {
-        state.trees[self.tree_index] = self.new_tree;
+    fn postprocess(self, _env: &Self::Env, _state: &mut Self::State) {
+        // do nothing
     }
 
     fn rollback(self, _env: &Self::Env, state: &mut Self::State) {
-        let ii = self.tree_index / 4;
-        let jj = self.tree_index % 4;
-
-        state.min_x[ii].0[jj] = self.old_tree.min_x();
-        state.max_x[ii].0[jj] = self.old_tree.max_x();
-        state.min_y[ii].0[jj] = self.old_tree.min_y();
-        state.max_y[ii].0[jj] = self.old_tree.max_y();
+        state.trees.set_tree(self.tree_index, self.old_tree);
     }
 }
 
@@ -359,7 +255,7 @@ impl annealing::Neighbor for MoveAll {
         for i in 0..env.n {
             let tree = &state.trees[i];
 
-            if unsafe { state.check_collision(tree, i) } {
+            if state.trees.check_collision(tree, Some(i)) {
                 return None;
             }
         }
