@@ -12,7 +12,7 @@ pub fn calc_tree_placement(
     collision_pairs: Vec<[usize; 2]>,
     needed_count: usize,
 ) -> Result<Vec<Tree>> {
-    let input = MisInput::new(trees.len(), collision_pairs);
+    let input = MisInput::new(trees.len(), needed_count, collision_pairs);
     let time = 5.0.to_string();
     let workers = 1.to_string();
 
@@ -53,8 +53,6 @@ pub fn calc_tree_placement(
 
     anyhow::ensure!(child.wait()?.success(), "MIS solver process failed");
 
-    eprintln!("MIS objective: {}, best bound: {}", out.objective, out.best_bound);
-
     match out.status_enum() {
         Ok(CpSatStatus::Optimal) | Ok(CpSatStatus::Feasible) => {
             anyhow::ensure!(
@@ -73,7 +71,7 @@ pub fn calc_tree_placement(
             Ok(trees)
         }
         Ok(status) => Err(anyhow::anyhow!(
-            "MIS solver returned non-optimal status: {:?}",
+            "MIS solver returned infeasible status: {:?}",
             status
         )),
         Err(code) => Err(anyhow::anyhow!(
@@ -85,13 +83,17 @@ pub fn calc_tree_placement(
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MisInput {
+    /// 候補の数
     pub n: usize,
+    /// 必要な木の数
+    pub m: usize,
+    /// 衝突する木のペアのリスト
     pub edges: Vec<[usize; 2]>, // [[i,j], ...]
 }
 
 impl MisInput {
-    pub fn new(n: usize, edges: Vec<[usize; 2]>) -> Self {
-        Self { n, edges }
+    pub fn new(n: usize, m: usize, edges: Vec<[usize; 2]>) -> Self {
+        Self { n, m, edges }
     }
 }
 

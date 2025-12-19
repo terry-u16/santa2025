@@ -23,7 +23,7 @@ import sys
 from ortools.sat.python import cp_model
 
 
-def solve_mis(n: int, edges: list[tuple[int, int]], time_limit: float, workers: int, log: bool):
+def solve_mis(n: int, m: int, edges: list[tuple[int, int]], time_limit: float, workers: int, log: bool):
     """MISを時間制限付きで解く（最適証明まで行かなくても最良解を返す）。"""
     model = cp_model.CpModel()
 
@@ -39,13 +39,14 @@ def solve_mis(n: int, edges: list[tuple[int, int]], time_limit: float, workers: 
             raise ValueError(f"edge out of range: ({i},{j}) with m={n}")
         model.Add(x[i] + x[j] <= 1)
 
-    # 目的：選択数を最大化（最大独立集合）
-    model.Maximize(sum(x))
+    # 目的：M本以上選ぶ
+    model.Add(sum(x) >= m)
 
     # ソルバ設定
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = float(time_limit)
     solver.parameters.num_search_workers = int(workers)
+    solver.parameters.stop_after_first_solution = True
     if log:
         solver.parameters.log_search_progress = True
 
@@ -74,10 +75,12 @@ def main():
     data = json.loads(raw)
 
     n = int(data["n"])
+    m = int(data["m"])
     edges = [(int(a), int(b)) for a, b in data.get("edges", [])]
 
     ans = solve_mis(
         n=n,
+        m=m,
         edges=edges,
         time_limit=args.time,
         workers=args.workers,
