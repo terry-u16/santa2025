@@ -2,8 +2,6 @@ mod loose;
 mod place_trees;
 mod preprocess;
 
-use std::time::Duration;
-
 use crate::{
     annealer::{self, Neighbors},
     common::{
@@ -14,6 +12,7 @@ use crate::{
 };
 use anyhow::{Result, ensure};
 use rand::Rng;
+use std::time::Duration;
 
 pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) -> Result<Vec<Tree>> {
     let n = trees.len();
@@ -21,7 +20,7 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
 
     let square = preprocess::gen_square(trees);
     let target_point = preprocess::select_target_point(trees, &square, rng);
-    let remove_count = if rng.random_bool(0.8) { 2 } else { 3 };
+    let remove_count = rng.random_range(2..=((n + 1) / 2).min(4));
     let trees_to_remove = preprocess::choose_trees_to_remove(trees, &target_point, remove_count);
     let square = preprocess::scale_square(n, &square, rng);
 
@@ -51,7 +50,7 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
 
     //eprintln!("{}", stats);
 
-    Ok(state.trees)
+    Ok(state.trees().clone())
 }
 
 #[derive(Debug, Clone, Copy)]

@@ -12,7 +12,6 @@ use crate::{
 pub fn run_debug() -> anyhow::Result<()> {
     let id = 125;
     let mut trees = io::load(SUBMISSION_PATH)?;
-    let init_score = annealer::calc_actual_score(&trees[id - 1]);
     let mut iter = 0;
 
     let mut rng = Pcg64Mcg::from_os_rng();
@@ -29,11 +28,7 @@ pub fn run_debug() -> anyhow::Result<()> {
             }
         };
 
-        let new_score = annealer::calc_actual_score(&new_trees);
-
-        if new_score < init_score || true {
-            break new_trees;
-        }
+        break new_trees;
     };
     trees[id - 1] = new_trees;
 
