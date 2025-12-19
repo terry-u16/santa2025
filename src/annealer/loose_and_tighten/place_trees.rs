@@ -17,6 +17,5 @@ pub(super) fn place_trees(
     let new_trees =
         maximum_independent_set::calc_tree_placement(sampled_trees, collision_pairs, remove_count)?;
     trees.extend_from_slice(&new_trees);
-    eprintln!("{} trees", trees.len());
     Ok(trees)
 }

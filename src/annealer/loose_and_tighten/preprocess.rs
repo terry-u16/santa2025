@@ -44,7 +44,6 @@ pub(super) fn scale_square(n: usize, square: &Square, rng: &mut impl Rng) -> Squ
         rng.random_range(1.01f64..1.02)
     };
 
-    eprintln!("scaling square by factor {}", scale);
     square.scale(scale)
 }
 

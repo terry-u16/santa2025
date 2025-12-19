@@ -22,9 +22,7 @@ pub fn sample_candidates(
         return Ok((vec![init_tree], vec![]));
     }
 
-    eprintln!("Starting MCMC sampling...");
     let sampled_trees = sample_mcmc(&collision_checker, init_tree, square, rng);
-    eprintln!("MCMC sampling done.");
 
     let trees = shuffle_trees(rng, sampled_trees);
     let pairs = enumerate_collision_pairs(trees.clone());

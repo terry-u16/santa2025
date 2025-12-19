@@ -16,10 +16,6 @@ pub fn calc_tree_placement(
     let time = 5.0.to_string();
     let workers = 1.to_string();
 
-    eprintln!("Starting MIS solver subprocess...");
-    eprintln!("Number of candidate trees: {}", trees.len());
-    eprintln!("Number of collision edges: {}", input.edges.len());
-
     let mut child = Command::new("uv")
         .args([
             "run",
