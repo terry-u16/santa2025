@@ -34,8 +34,10 @@ pub(super) fn scale_square(n: usize, square: &Square, rng: &mut impl Rng) -> Squ
     let scale = if n <= 40 {
         rng.random_range(1.05f64..1.15)
     } else {
-        rng.random_range(1.025f64..1.08)
+        rng.random_range(1.015f64..1.03)
     };
+
+    eprintln!("scaling square by factor {}", scale);
     square.scale(scale)
 }
 

@@ -10,6 +10,7 @@ use crate::{
         annealing::{self, SimdSelector},
         geo2d::Vec2,
     },
+    io::{self, SUBMISSION_PATH},
     tree::Tree,
 };
 use anyhow::{Result, ensure};
@@ -19,9 +20,26 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
     let n = trees.len();
     ensure!(n >= 3, "At least 3 trees are required");
 
+    let mut saved_trees = io::load(SUBMISSION_PATH)?;
+    saved_trees[n - 1] = trees.to_vec();
+
+    let temp = tempfile::NamedTempFile::new()?;
+    io::save(temp.path(), &saved_trees)?;
+    std::process::Command::new("uv")
+        .args(&[
+            "run",
+            "py/vis.py",
+            "-s",
+            temp.path().to_str().unwrap(),
+            "-i",
+            trees.len().to_string().as_str(),
+        ])
+        .status()?;
+
     let square = preprocess::gen_square(trees);
     let target_point = preprocess::select_target_point(trees, &square, rng);
-    let remove_count = if rng.random_bool(0.8) { 2 } else { 3 };
+    let remove_count = rng.random_range(1..=(n - 1).min(4));
+    eprintln!("Removing {} trees", remove_count);
     let trees_to_remove = preprocess::choose_trees_to_remove(trees, &target_point, remove_count);
     let square = preprocess::scale_square(n, &square, rng);
 
@@ -35,6 +53,21 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
         rng,
     );
     let trees = place_trees::place_trees(trees.clone(), target_point, &square, remove_count, rng)?;
+
+    saved_trees[n - 1] = trees.clone();
+
+    let temp = tempfile::NamedTempFile::new()?;
+    io::save(temp.path(), &saved_trees)?;
+    std::process::Command::new("uv")
+        .args(&[
+            "run",
+            "py/vis.py",
+            "-s",
+            temp.path().to_str().unwrap(),
+            "-i",
+            trees.len().to_string().as_str(),
+        ])
+        .status()?;
 
     let n = trees.len();
     let env = annealer::Env::new(n, high_temp, low_temp);
