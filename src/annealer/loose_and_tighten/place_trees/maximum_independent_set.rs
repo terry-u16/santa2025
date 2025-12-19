@@ -49,7 +49,7 @@ pub fn calc_tree_placement(
     let mut stdout = child.stdout.take().expect("stdout");
     let mut buf = String::new();
     stdout.read_to_string(&mut buf)?;
-    let mut out: MisOutput = serde_json::from_str(buf.trim())?;
+    let out: MisOutput = serde_json::from_str(buf.trim())?;
 
     anyhow::ensure!(child.wait()?.success(), "MIS solver process failed");
 
