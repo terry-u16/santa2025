@@ -7,6 +7,7 @@ edition = "2024"
 ac-library-rs = "0.2.0"
 anyhow = "1.0.100"
 clap = { version = "4.5.53", features = ["derive"] }
+fixedbitset = "0.5.7"
 itertools = "0.14.0"
 num = "0.4.3"
 ordered-float = "5.1.0"
@@ -18,6 +19,8 @@ rand_pcg = "0.9.0"
 random = "0.14.1"
 rayon = "1.11.0"
 robust = "1.2.0"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.145"
 tempfile = "3.23.0"
 time = { version = "0.3.44", features = [
     "local-offset",

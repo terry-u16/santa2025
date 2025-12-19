@@ -59,6 +59,16 @@ fn calc_tree_disorder(trees: &[Tree], nematic_directors: &[Vec2]) -> Vec<f64> {
 /// 無秩序さに基づいて点をサンプリングする
 /// 周囲の木の無秩序さが高いほどサンプリングされやすい
 fn sample_point(square: &Square, trees: &[Tree], disorders: &[f64], rng: &mut impl Rng) -> Vec2 {
+    // 10%の確率で、四隅をサンプリングする
+    if rng.random_bool(0.1) {
+        match (rng.random_bool(0.5), rng.random_bool(0.5)) {
+            (true, true) => return Vec2::new(square.min_x, square.min_y),
+            (true, false) => return Vec2::new(square.min_x, square.max_y),
+            (false, true) => return Vec2::new(square.max_x, square.min_y),
+            (false, false) => return Vec2::new(square.max_x, square.max_y),
+        }
+    }
+
     const CANDIDATE_COUNTS: usize = 100;
     const ALPHA: i32 = 1;
     let mut points = Vec::with_capacity(CANDIDATE_COUNTS);

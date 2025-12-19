@@ -31,11 +31,19 @@ pub(super) fn gen_square(trees: &[Tree]) -> Square {
 }
 
 pub(super) fn scale_square(n: usize, square: &Square, rng: &mut impl Rng) -> Square {
-    let scale = if n <= 40 {
-        rng.random_range(1.05f64..1.15)
+    // TODO: パラメータ調整
+    let scale = if n <= 15 {
+        rng.random_range(1.05f64..1.1)
+    } else if n <= 30 {
+        rng.random_range(1.03f64..1.06)
+    } else if n <= 60 {
+        rng.random_range(1.02f64..1.04)
+    } else if n <= 150 {
+        rng.random_range(1.015f64..1.03)
     } else {
-        rng.random_range(1.025f64..1.08)
+        rng.random_range(1.01f64..1.025)
     };
+
     square.scale(scale)
 }
 

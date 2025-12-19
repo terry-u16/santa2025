@@ -4,10 +4,9 @@ use crate::{
         annealing::{self, SimdSelector, SingleScore},
         geo2d::Vec2,
         random::RandExtension as _,
-        simd::AlignedF64,
     },
     neighbors,
-    tree::Tree,
+    tree::{Tree, TreeSet},
 };
 use rand::Rng;
 use rand_distr::Distribution as _;
@@ -44,7 +43,7 @@ pub(super) fn run(
     );
     //eprintln!("{}", stats);
 
-    state.trees
+    state.trees().clone()
 }
 
 neighbors! {
@@ -94,11 +93,7 @@ impl Env {
 
 #[derive(Clone)]
 pub struct State {
-    pub trees: Vec<Tree>,
-    min_x: Vec<AlignedF64>,
-    max_x: Vec<AlignedF64>,
-    min_y: Vec<AlignedF64>,
-    max_y: Vec<AlignedF64>,
+    trees: TreeSet,
     iter: u64,
     neigh_scale: f64,
     score: f64,
@@ -106,26 +101,14 @@ pub struct State {
 
 impl State {
     pub fn new(env: &Env, mut trees: Vec<Tree>) -> Self {
-        let n = env.n;
-
         for &i in env.trees_to_remove.iter().rev() {
             trees.remove(i);
         }
 
-        let mut min_x = vec![AlignedF64([f64::INFINITY; 4]); (n + 3) / 4];
-        let mut max_x = vec![AlignedF64([f64::NEG_INFINITY; 4]); (n + 3) / 4];
-        let mut min_y = vec![AlignedF64([f64::INFINITY; 4]); (n + 3) / 4];
-        let mut max_y = vec![AlignedF64([f64::NEG_INFINITY; 4]); (n + 3) / 4];
+        let trees = TreeSet::new(trees);
         let mut score = 0.0;
 
-        for (i, tree) in trees.iter().enumerate() {
-            let ii = i / 4;
-            let jj = i % 4;
-            min_x[ii].0[jj] = tree.min_x();
-            max_x[ii].0[jj] = tree.max_x();
-            min_y[ii].0[jj] = tree.min_y();
-            max_y[ii].0[jj] = tree.max_y();
-
+        for tree in trees.iter() {
             score += env.target_point.dist(&tree.calc_centroid());
         }
 
@@ -133,53 +116,18 @@ impl State {
 
         Self {
             trees,
-            min_x,
-            max_x,
-            min_y,
-            max_y,
             iter: 0,
             neigh_scale: scale,
             score,
         }
     }
 
-    pub fn calc_score(&self, _env: &Env) -> f64 {
-        self.score
+    pub fn trees(&self) -> &Vec<Tree> {
+        &self.trees.trees()
     }
 
-    #[target_feature(enable = "avx,avx2")]
-    unsafe fn check_collision(&self, new_tree: &Tree, skip_index: usize) -> bool {
-        let n_chunks = self.min_x.len();
-
-        for chunk_index in 0..n_chunks {
-            let min_x_chunk = &self.min_x[chunk_index];
-            let max_x_chunk = &self.max_x[chunk_index];
-            let min_y_chunk = &self.min_y[chunk_index];
-            let max_y_chunk = &self.max_y[chunk_index];
-
-            let collision_mask =
-                new_tree.maybe_collides(min_x_chunk, max_x_chunk, min_y_chunk, max_y_chunk);
-
-            if collision_mask == 0 {
-                continue;
-            }
-
-            for j in 0..4 {
-                let tree_index = chunk_index * 4 + j;
-
-                if ((collision_mask >> j) & 1 == 0) || chunk_index * 4 + j == skip_index {
-                    continue;
-                }
-
-                let other_tree = &self.trees[tree_index];
-
-                if new_tree.collides(other_tree) {
-                    return true;
-                }
-            }
-        }
-
-        false
+    pub fn calc_score(&self, _env: &Env) -> f64 {
+        self.score
     }
 
     fn update_neigh_scale_if_needed(&mut self, env: &Env, progress: f64) {
@@ -276,7 +224,10 @@ impl annealing::Neighbor for MoveSingle {
             return None;
         }
 
-        if unsafe { state.check_collision(&new_tree, self.tree_index) } {
+        if state
+            .trees
+            .check_collision(&new_tree, Some(self.tree_index))
+        {
             return None;
         }
 
@@ -288,17 +239,8 @@ impl annealing::Neighbor for MoveSingle {
 
     fn postprocess(self, _env: &Self::Env, state: &mut Self::State) {
         let new_tree = self.new_tree.unwrap();
-
-        let ii = self.tree_index / 4;
-        let jj = self.tree_index % 4;
-
-        state.min_x[ii].0[jj] = new_tree.min_x();
-        state.max_x[ii].0[jj] = new_tree.max_x();
-        state.min_y[ii].0[jj] = new_tree.min_y();
-        state.max_y[ii].0[jj] = new_tree.max_y();
-
-        state.trees[self.tree_index] = new_tree;
         state.score += self.score_diff;
+        state.trees.set_tree(self.tree_index, new_tree);
     }
 
     fn rollback(self, _env: &Self::Env, _state: &mut Self::State) {

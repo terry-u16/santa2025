@@ -62,7 +62,7 @@ pub fn run(
                     rng.random(),
                 );
 
-                state.trees
+                state.trees().clone()
             } else {
                 println!("Using initial solution from loaded_trees for n = {}", n);
                 loaded_trees[n - 1].clone()

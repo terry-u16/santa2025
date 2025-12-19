@@ -114,5 +114,5 @@ fn solve(
         eprintln!("{}", stats);
     }
 
-    state.trees
+    state.trees().clone()
 }
