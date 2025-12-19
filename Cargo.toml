@@ -7,6 +7,7 @@ edition = "2024"
 ac-library-rs = "0.2.0"
 anyhow = "1.0.100"
 clap = { version = "4.5.53", features = ["derive"] }
+fixedbitset = "0.5.7"
 itertools = "0.14.0"
 num = "0.4.3"
 ordered-float = "5.1.0"
