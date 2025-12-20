@@ -46,6 +46,8 @@ impl Tree {
         AlignedF64([0.35, -0.2, -0.2, 0.0]),
     ];
     pub const CENTROID: Vec2 = Vec2::new(0.0, 5197.0 / 23580.0);
+    const ORIGINAL_TOP: Vec2 = Vec2::new(0.0, 0.8);
+    const ORIGINAL_BOTTOM: Vec2 = Vec2::new(0.0, -0.2);
 
     pub fn new(center: Vec2, rotation: f64) -> Self {
         unsafe { Self::new_inner(center, rotation) }
@@ -160,6 +162,18 @@ impl Tree {
 
     pub fn max_y(&self) -> f64 {
         self.max_y
+    }
+
+    /// ツリーの一番「上」の点の座標を計算する
+    pub fn calc_top(&self) -> Vec2 {
+        let top = self.center + Self::ORIGINAL_TOP.rotate(self.rotation);
+        top
+    }
+
+    /// ツリーの一番「下」の点の座標を計算する
+    pub fn calc_bottom(&self) -> Vec2 {
+        let bottom = self.center + Self::ORIGINAL_BOTTOM.rotate(self.rotation);
+        bottom
     }
 
     pub fn calc_centroid(&self) -> Vec2 {
