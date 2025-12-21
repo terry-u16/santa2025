@@ -3,33 +3,32 @@ use std::f64::consts::PI;
 use crate::{
     common::{
         annealing::{self, SimdSelector, SingleScore},
-        geo2d::Vec2,
+        geo2d::{ConvexHull, Vec2},
     },
     neighbors,
     tree::{Tree, TreeSet},
 };
-use rand::{Rng, seq::IndexedRandom};
+use rand::Rng;
 use rand_distr::{Distribution as _, Normal};
 
 pub fn place_tree(
-    samples: &[Tree],
     placed_trees: &[Tree],
     lx: f64,
     ly: f64,
     rng: &mut impl rand::Rng,
-) -> Tree {
-    let env = Env::new(samples, placed_trees, lx, ly);
-    let state = State::new(&env, rng);
+) -> anyhow::Result<Tree> {
+    let env = Env::new(placed_trees, lx, ly);
+    let state = State::random_new(&env, rng)?;
     let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 16>(
         &env,
         state,
-        5e0,
-        5e-1,
-        std::time::Duration::from_millis(10),
+        1e-100,
+        1e-100,
+        std::time::Duration::from_millis(1),
         rng.random(),
     );
 
-    state.tree
+    Ok(state.tree)
 }
 
 neighbors! {
@@ -42,8 +41,8 @@ neighbors! {
 }
 
 pub struct Env {
-    samples: TreeSet,
     placed_trees: TreeSet,
+    placed_convex_hull: ConvexHull,
     lx: f64,
     ly: f64,
 }
@@ -52,10 +51,18 @@ impl Env {
     const START_SCALE: f64 = 1.0;
     const END_SCALE: f64 = 1e-2;
 
-    fn new(samples: &[Tree], placed_trees: &[Tree], lx: f64, ly: f64) -> Self {
+    fn new(placed_trees: &[Tree], lx: f64, ly: f64) -> Self {
+        let mut points = vec![Vec2::ZERO, Vec2::new(lx, 0.0)];
+
+        for tree in placed_trees.iter() {
+            points.extend_from_slice(&tree.calc_convex_hull());
+        }
+
+        let placed_convex_hull = ConvexHull::new(points);
+
         Self {
-            samples: TreeSet::new(samples.to_vec()),
             placed_trees: TreeSet::new(placed_trees.to_vec()),
+            placed_convex_hull,
             lx,
             ly,
         }
@@ -80,9 +87,20 @@ pub struct State {
 }
 
 impl State {
-    fn new(env: &Env, rng: &mut impl Rng) -> Self {
-        let tree = env.samples.trees().choose(rng).unwrap().clone();
-        Self { tree }
+    fn random_new(env: &Env, rng: &mut impl Rng) -> anyhow::Result<Self> {
+        const MAX_TRIALS: usize = 1000;
+
+        for _ in 0..MAX_TRIALS {
+            let x = rng.random_range(0.0..env.lx);
+            let y = rng.random_range(0.0..env.ly);
+            let theta = rng.random_range(-PI..PI);
+            let tree = Tree::new(Vec2::new(x, y), theta);
+            if env.is_valid(&tree) {
+                return Ok(Self { tree });
+            }
+        }
+
+        anyhow::bail!("Failed to generate initial state for placement annealing");
     }
 }
 
@@ -91,8 +109,11 @@ impl annealing::State for State {
     type Score = SingleScore;
 
     fn score(&self, env: &Self::Env) -> Self::Score {
-        let score = env.samples.count_collisions(&self.tree, None) as f64;
-        SingleScore(-score)
+        let convex_hull = env
+            .placed_convex_hull
+            .add_points(&self.tree.calc_convex_hull());
+        let area = convex_hull.calc_area();
+        SingleScore(-area)
     }
 }
 

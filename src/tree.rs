@@ -48,6 +48,34 @@ impl Tree {
     pub const CENTROID: Vec2 = Vec2::new(0.0, 5197.0 / 23580.0);
     const ORIGINAL_TOP: Vec2 = Vec2::new(0.0, 0.8);
     const ORIGINAL_BOTTOM: Vec2 = Vec2::new(0.0, -0.2);
+    const ORIGINAL_POINTS: [Vec2; 15] = [
+        Vec2::new(0.0, 0.8),
+        Vec2::new(0.125, 0.5),
+        Vec2::new(0.0625, 0.5),
+        Vec2::new(0.2, 0.25),
+        Vec2::new(0.1, 0.25),
+        Vec2::new(0.35, 0.0),
+        Vec2::new(0.075, 0.0),
+        Vec2::new(0.075, -0.2),
+        Vec2::new(-0.075, -0.2),
+        Vec2::new(-0.075, 0.0),
+        Vec2::new(-0.35, 0.0),
+        Vec2::new(-0.1, 0.25),
+        Vec2::new(-0.2, 0.25),
+        Vec2::new(-0.0625, 0.5),
+        Vec2::new(-0.125, 0.5),
+    ];
+    const ORIGINAL_CONVEX_HULL: [Vec2; 9] = [
+        Vec2::new(0.0, 0.8),
+        Vec2::new(-0.125, 0.5),
+        Vec2::new(-0.2, 0.25),
+        Vec2::new(-0.35, 0.0),
+        Vec2::new(-0.075, -0.2),
+        Vec2::new(0.075, -0.2),
+        Vec2::new(0.35, 0.0),
+        Vec2::new(0.2, 0.25),
+        Vec2::new(0.125, 0.5),
+    ];
 
     pub fn new(center: Vec2, rotation: f64) -> Self {
         unsafe { Self::new_inner(center, rotation) }
@@ -174,6 +202,32 @@ impl Tree {
     pub fn calc_bottom(&self) -> Vec2 {
         let bottom = self.center + Self::ORIGINAL_BOTTOM.rotate(self.rotation);
         bottom
+    }
+
+    /// ツリーの全頂点の座標を計算する
+    pub fn calc_points(&self) -> [Vec2; 15] {
+        let (sin, cos) = self.rotation.sin_cos();
+
+        let points = Self::ORIGINAL_POINTS.map(|p| {
+            let x = p.x * cos - p.y * sin + self.center.x;
+            let y = p.x * sin + p.y * cos + self.center.y;
+            Vec2::new(x, y)
+        });
+
+        points
+    }
+
+    /// ツリーの全頂点の座標を計算する
+    pub fn calc_convex_hull(&self) -> [Vec2; 9] {
+        let (sin, cos) = self.rotation.sin_cos();
+
+        let points = Self::ORIGINAL_CONVEX_HULL.map(|p| {
+            let x = p.x * cos - p.y * sin + self.center.x;
+            let y = p.x * sin + p.y * cos + self.center.y;
+            Vec2::new(x, y)
+        });
+
+        points
     }
 
     pub fn calc_centroid(&self) -> Vec2 {
