@@ -3,6 +3,7 @@ pub mod beam;
 mod beam_loose_and_tighten;
 mod common;
 mod debug;
+mod init_beam;
 mod io;
 mod iterative_annealing;
 mod rule_based_init_solution;
@@ -44,7 +45,10 @@ fn main() -> anyhow::Result<()> {
             generate_tile_pattern,
             &path,
         ),
-        Commands::Debug => debug::run_debug(),
+        Commands::Debug => {
+            // debug::run_debug()
+            init_beam::generate_init_by_beam(30)
+        }
     }
 }
 
