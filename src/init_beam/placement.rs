@@ -19,27 +19,13 @@ pub fn place_tree(
 ) -> Tree {
     let env = Env::new(samples, placed_trees, side_length);
     let state = State::new(&env, rng);
-    let (state, stats) = annealing::run_annealing::<Neighbors, SimdSelector, 16>(
+    let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 16>(
         &env,
         state,
         5e0,
         5e-1,
         std::time::Duration::from_millis(10),
         rng.random(),
-    );
-
-    println!("{}", stats);
-    println!("pos: {}", state.tree.center());
-    println!("rot: {} deg", state.tree.rotation().to_degrees());
-    println!(
-        "min_x: {}, max_x: {}",
-        state.tree.min_x(),
-        state.tree.max_x()
-    );
-    println!(
-        "min_y: {}, max_y: {}",
-        state.tree.min_y(),
-        state.tree.max_y()
     );
 
     state.tree
