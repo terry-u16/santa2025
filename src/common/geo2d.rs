@@ -293,6 +293,7 @@ pub unsafe fn intersects4(
 #[derive(Debug, Clone)]
 pub struct ConvexHull {
     points: Vec<Vec2>,
+    len: usize,
 }
 
 impl ConvexHull {
@@ -301,7 +302,8 @@ impl ConvexHull {
         points.dedup();
 
         if points.len() <= 2 {
-            return Self { points };
+            let len = points.len();
+            return Self { points, len };
         }
 
         let mut lower: Vec<Vec2> = vec![];
@@ -311,7 +313,7 @@ impl ConvexHull {
                 let q = lower[lower.len() - 1];
                 let r = lower[lower.len() - 2];
 
-                if q.turn_direction(&r, &p) != TurnDirection::Left {
+                if r.turn_direction(&q, &p) != TurnDirection::Left {
                     lower.pop();
                 } else {
                     break;
@@ -328,7 +330,7 @@ impl ConvexHull {
                 let q = upper[upper.len() - 1];
                 let r = upper[upper.len() - 2];
 
-                if q.turn_direction(&r, &p) != TurnDirection::Left {
+                if r.turn_direction(&q, &p) != TurnDirection::Left {
                     upper.pop();
                 } else {
                     break;
@@ -341,7 +343,9 @@ impl ConvexHull {
         lower.pop();
         upper.pop();
         lower.extend(upper);
-        Self { points: lower }
+        let len = lower.len();
+
+        Self { points: lower, len }
     }
 
     pub fn add_points(&self, points: &[Vec2]) -> Self {
@@ -370,5 +374,9 @@ impl ConvexHull {
 
     pub fn points(&self) -> &Vec<Vec2> {
         &self.points
+    }
+
+    pub fn len(&self) -> usize {
+        self.len
     }
 }

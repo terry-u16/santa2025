@@ -494,6 +494,7 @@ impl TreeSet {
         result
     }
 
+    #[allow(dead_code)]
     pub fn count_collisions(&self, new_tree: &Tree, skip_index: Option<usize>) -> u32 {
         const M: usize = AVX2_F64_W;
         let skip_index = skip_index.unwrap_or(usize::MAX);

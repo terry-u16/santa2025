@@ -1,15 +1,15 @@
-use std::f64::consts::PI;
-
 use crate::{
     common::{
         annealing::{self, SimdSelector, SingleScore},
-        geo2d::{ConvexHull, Vec2},
+        geo2d::Vec2,
     },
+    init_beam::ConvexHullY,
     neighbors,
     tree::{Tree, TreeSet},
 };
 use rand::Rng;
 use rand_distr::{Distribution as _, Normal};
+use std::f64::consts::PI;
 
 pub fn place_tree(
     placed_trees: &[Tree],
@@ -42,7 +42,7 @@ neighbors! {
 
 pub struct Env {
     placed_trees: TreeSet,
-    placed_convex_hull: ConvexHull,
+    placed_convex_hull: ConvexHullY,
     lx: f64,
     ly: f64,
 }
@@ -58,7 +58,7 @@ impl Env {
             points.extend_from_slice(&tree.calc_convex_hull());
         }
 
-        let placed_convex_hull = ConvexHull::new(points);
+        let placed_convex_hull = ConvexHullY::new(points);
 
         Self {
             placed_trees: TreeSet::new(placed_trees.to_vec()),
