@@ -73,6 +73,42 @@ pub fn save(path: impl AsRef<std::path::Path>, all_trees: &Vec<Vec<Tree>>) -> an
     Ok(())
 }
 
+pub fn vis(trees: &[Tree]) -> anyhow::Result<()> {
+    let tempfile = NamedTempFile::new()?;
+
+    let mut output = String::new();
+    output.push_str("id,x,y,deg\n");
+
+    let id = trees.len();
+
+    for (i, tree) in trees.iter().enumerate() {
+        output.push_str(&format!(
+            "{:0>3}_{},s{},s{},s{}\n",
+            id,
+            i,
+            tree.center().x,
+            tree.center().y,
+            tree.rotation().to_degrees()
+        ));
+    }
+
+    std::fs::write(tempfile.path(), output).context("Failed to write output file")?;
+
+    Command::new("uv")
+        .args(&[
+            "run",
+            "py/vis.py",
+            "-s",
+            tempfile.path().to_str().unwrap(),
+            "-i",
+            &id.to_string(),
+        ])
+        .spawn()?
+        .wait()?;
+
+    Ok(())
+}
+
 pub struct Candidate {
     id: usize,
     trees: Vec<Tree>,
