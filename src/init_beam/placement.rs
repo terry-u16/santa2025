@@ -14,10 +14,11 @@ use rand_distr::{Distribution as _, Normal};
 pub fn place_tree(
     samples: &[Tree],
     placed_trees: &[Tree],
-    side_length: f64,
+    lx: f64,
+    ly: f64,
     rng: &mut impl rand::Rng,
 ) -> Tree {
-    let env = Env::new(samples, placed_trees, side_length);
+    let env = Env::new(samples, placed_trees, lx, ly);
     let state = State::new(&env, rng);
     let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 16>(
         &env,
@@ -43,18 +44,20 @@ neighbors! {
 pub struct Env {
     samples: TreeSet,
     placed_trees: TreeSet,
-    side_length: f64,
+    lx: f64,
+    ly: f64,
 }
 
 impl Env {
     const START_SCALE: f64 = 1.0;
     const END_SCALE: f64 = 1e-2;
 
-    fn new(samples: &[Tree], placed_trees: &[Tree], side_length: f64) -> Self {
+    fn new(samples: &[Tree], placed_trees: &[Tree], lx: f64, ly: f64) -> Self {
         Self {
             samples: TreeSet::new(samples.to_vec()),
             placed_trees: TreeSet::new(placed_trees.to_vec()),
-            side_length,
+            lx,
+            ly,
         }
     }
 
@@ -64,9 +67,9 @@ impl Env {
 
     fn is_valid(&self, tree: &Tree) -> bool {
         tree.min_x() >= 0.0
-            && tree.max_x() <= self.side_length
+            && tree.max_x() <= self.lx
             && tree.min_y() >= 0.0
-            && tree.max_y() <= self.side_length
+            && tree.max_y() <= self.ly
             && !self.placed_trees.check_collision(tree, None)
     }
 }

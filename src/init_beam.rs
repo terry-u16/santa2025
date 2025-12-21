@@ -14,10 +14,11 @@ pub fn generate_init_by_beam(n: usize) -> anyhow::Result<()> {
     const BEAM_WIDTH: usize = 100;
     let mut rng = Pcg64Dxsm::from_os_rng();
 
-    let side_length = 3.3;
+    let side_length_x = 1.0;
+    let side_length_y = 7.0;
 
     println!("Start Monte Carlo sampling...");
-    let samples = monte_carlo::run_monte_carlo(side_length, &mut rng);
+    let samples = monte_carlo::run_monte_carlo(side_length_x, side_length_y, &mut rng);
     println!("Sampled {} candidates.", samples.len());
 
     crate::io::vis(&samples).unwrap();
@@ -42,8 +43,13 @@ pub fn generate_init_by_beam(n: usize) -> anyhow::Result<()> {
                 let mut new_trees = node.placed_trees.clone();
                 let mut remaining_samples = node.remaining_samples.clone();
 
-                let new_tree =
-                    placement::place_tree(&remaining_samples, &new_trees, side_length, &mut rng);
+                let new_tree = placement::place_tree(
+                    &remaining_samples,
+                    &new_trees,
+                    side_length_x,
+                    side_length_y,
+                    &mut rng,
+                );
                 let old_tree_set = TreeSet::new(remaining_samples.clone());
                 let mut collisions = old_tree_set.enumerate_collision_indices(&new_tree, None);
 

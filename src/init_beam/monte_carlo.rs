@@ -3,14 +3,14 @@ use rand::Rng;
 use rand_distr::{Distribution as _, Normal};
 use std::f64::consts::PI;
 
-pub fn run_monte_carlo(side_length: f64, rng: &mut impl Rng) -> Vec<Tree> {
+pub fn run_monte_carlo(lx: f64, ly: f64, rng: &mut impl Rng) -> Vec<Tree> {
     const SAMPLE_COUNT: usize = 1000;
     const INTERVAL: usize = 30;
     const SCALE: f64 = 1.0;
 
     let mut samples = Vec::with_capacity(SAMPLE_COUNT);
-    let mut tree = Tree::new(Vec2::new(side_length / 2.0, side_length / 2.0), 0.0);
-    assert!(in_square(&tree, side_length));
+    let mut tree = Tree::new(Vec2::new(lx / 2.0, ly / 2.0), 0.0);
+    assert!(in_square(&tree, lx, ly));
 
     let xy_dist = Normal::new(0.0, SCALE).unwrap();
     let theta_dist = Normal::new(0.0, PI * SCALE).unwrap();
@@ -34,7 +34,7 @@ pub fn run_monte_carlo(side_length: f64, rng: &mut impl Rng) -> Vec<Tree> {
 
             let new_tree = Tree::new(v, theta);
 
-            if in_square(&new_tree, side_length) {
+            if in_square(&new_tree, lx, ly) {
                 tree = new_tree;
             }
         }
@@ -45,9 +45,6 @@ pub fn run_monte_carlo(side_length: f64, rng: &mut impl Rng) -> Vec<Tree> {
     samples
 }
 
-fn in_square(tree: &Tree, side_len: f64) -> bool {
-    tree.min_x() >= 0.0
-        && tree.min_y() >= 0.0
-        && tree.max_x() <= side_len
-        && tree.max_y() <= side_len
+fn in_square(tree: &Tree, lx: f64, ly: f64) -> bool {
+    tree.min_x() >= 0.0 && tree.min_y() >= 0.0 && tree.max_x() <= lx && tree.max_y() <= ly
 }
