@@ -440,6 +440,43 @@ impl TreeSet {
         result
     }
 
+    pub fn count_collisions(&self, new_tree: &Tree, skip_index: Option<usize>) -> u32 {
+        const M: usize = AVX2_F64_W;
+        let skip_index = skip_index.unwrap_or(usize::MAX);
+        let n_chunks = self.min_x.len();
+        let mut result = 0;
+
+        for chunk_index in 0..n_chunks {
+            let min_x_chunk = &self.min_x[chunk_index];
+            let max_x_chunk = &self.max_x[chunk_index];
+            let min_y_chunk = &self.min_y[chunk_index];
+            let max_y_chunk = &self.max_y[chunk_index];
+
+            let collision_mask =
+                new_tree.maybe_collides(min_x_chunk, max_x_chunk, min_y_chunk, max_y_chunk);
+
+            if collision_mask == 0 {
+                continue;
+            }
+
+            for j in 0..M {
+                let tree_index = chunk_index * M + j;
+
+                if ((collision_mask >> j) & 1 == 0) || tree_index == skip_index {
+                    continue;
+                }
+
+                let other_tree = &self.trees[tree_index];
+
+                if new_tree.collides(other_tree) {
+                    result += 1;
+                }
+            }
+        }
+
+        result
+    }
+
     pub fn calc_edge_len(&self) -> f64 {
         unsafe { self.calc_edge_len_inner() }
     }

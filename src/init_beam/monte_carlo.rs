@@ -4,7 +4,7 @@ use rand_distr::{Distribution as _, Normal};
 use std::f64::consts::PI;
 
 pub fn run_monte_carlo(side_length: f64, rng: &mut impl Rng) -> Vec<Tree> {
-    const SAMPLE_COUNT: usize = 2000;
+    const SAMPLE_COUNT: usize = 1000;
     const INTERVAL: usize = 30;
     const SCALE: f64 = 1.0;
 
@@ -35,39 +35,6 @@ pub fn run_monte_carlo(side_length: f64, rng: &mut impl Rng) -> Vec<Tree> {
             let new_tree = Tree::new(v, theta);
 
             if in_square(&new_tree, side_length) {
-                tree = new_tree;
-            } else {
-                // 二分探索
-                let mut ok = 0.0;
-                let mut ng = 1.0;
-                let len = dv.len();
-                let mut new_tree = tree.clone();
-
-                while len * (ng - ok) >= 1e-6 {
-                    let mid = (ok + ng) / 2.0;
-                    let mid_dv = dv * mid;
-                    let mid_dtheta = dtheta * mid;
-                    let mid_v = tree.center() + mid_dv;
-                    let mut mid_theta = tree.rotation() + mid_dtheta;
-
-                    while mid_theta > PI {
-                        mid_theta -= 2.0 * PI;
-                    }
-
-                    while mid_theta < -PI {
-                        mid_theta += 2.0 * PI;
-                    }
-
-                    let mid_tree = Tree::new(mid_v, theta);
-
-                    if in_square(&mid_tree, side_length) {
-                        ok = mid;
-                        new_tree = mid_tree;
-                    } else {
-                        ng = mid;
-                    }
-                }
-
                 tree = new_tree;
             }
         }
