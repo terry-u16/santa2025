@@ -17,7 +17,7 @@ pub fn place_tree(
     ly: f64,
     rng: &mut impl rand::Rng,
 ) -> anyhow::Result<Tree> {
-    let env = Env::new(placed_trees, lx, ly);
+    let env = Env::new(placed_trees, lx, ly, rng);
     let state = State::random_new(&env, rng)?;
     let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 16>(
         &env,
@@ -45,13 +45,16 @@ pub struct Env {
     placed_convex_hull: ConvexHullY,
     lx: f64,
     ly: f64,
+    /// このx座標に寄せるような力を働かせる
+    target_x: f64,
 }
 
 impl Env {
     const START_SCALE: f64 = 1.0;
     const END_SCALE: f64 = 1e-2;
+    const X_COEF: f64 = 0.2;
 
-    fn new(placed_trees: &[Tree], lx: f64, ly: f64) -> Self {
+    fn new(placed_trees: &[Tree], lx: f64, ly: f64, rng: &mut impl Rng) -> Self {
         let mut points = vec![Vec2::ZERO, Vec2::new(lx, 0.0)];
 
         for tree in placed_trees.iter() {
@@ -59,12 +62,14 @@ impl Env {
         }
 
         let placed_convex_hull = ConvexHullY::new(points);
+        let target_x = rng.random_range(0.0..lx);
 
         Self {
             placed_trees: TreeSet::new(placed_trees.to_vec()),
             placed_convex_hull,
             lx,
             ly,
+            target_x,
         }
     }
 
@@ -113,7 +118,11 @@ impl annealing::State for State {
             .placed_convex_hull
             .add_points(&self.tree.calc_convex_hull());
         let area = convex_hull.calc_area();
-        SingleScore(-area)
+
+        // 目標のx座標からの距離に応じてペナルティを課す
+        let x_diff = (self.tree.calc_centroid().x - env.target_x).abs();
+        let penalty = area + x_diff * Env::X_COEF;
+        SingleScore(-penalty)
     }
 }
 
