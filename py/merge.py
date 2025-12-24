@@ -8,6 +8,7 @@ calculations in the shapley (v 2.1.2) library.
 """
 
 import argparse
+from datetime import datetime
 from decimal import Decimal, getcontext
 
 import pandas as pd
@@ -84,7 +85,7 @@ class ChristmasTree:
         )
 
 
-def score(submissions: list[pd.DataFrame]) -> pd.DataFrame:
+def score(submissions: list[pd.DataFrame]) -> tuple[pd.DataFrame, Decimal]:
     # remove the leading 's' from submissions
     data_cols = ["x", "y", "deg"]
     submissions = [submission.astype(str) for submission in submissions]
@@ -98,9 +99,10 @@ def score(submissions: list[pd.DataFrame]) -> pd.DataFrame:
             submission[c] = submission[c].str[1:]
 
     result = []
+    total_score = Decimal("0")
 
     for num_trees in range(1, 201):
-        best_score = 1e100
+        best_score = Decimal("1e100")
         best_i = -1
 
         for i, submission in enumerate(submissions):
@@ -148,6 +150,8 @@ def score(submissions: list[pd.DataFrame]) -> pd.DataFrame:
             f"Best score for {num_trees} trees: {best_score} from submission {best_i}"
         )
 
+        total_score += best_score
+
         submission = submissions[best_i]
 
         for _, row in submission[mask].iterrows():
@@ -160,14 +164,16 @@ def score(submissions: list[pd.DataFrame]) -> pd.DataFrame:
                 }
             )
 
-    return pd.DataFrame(result, columns=submission.columns)
+    print(f"Total score: {total_score}")
+
+    return pd.DataFrame(result, columns=submission.columns), total_score
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("files", nargs="+", help="入力するCSVファイル（複数可）")
     # 出力ファイル（-o / --output で指定）
-    parser.add_argument("-o", "--output", default="data/merged.csv", help="出力CSVファイル")
+    parser.add_argument("-o", "--output", help="出力CSVファイル")
     args = parser.parse_args()
 
     dataframes = []
@@ -176,5 +182,15 @@ if __name__ == "__main__":
         df = pd.read_csv(file)
         dataframes.append(df)
 
-    merged_df = score(dataframes)
-    merged_df.to_csv(args.output, index=False)
+    merged_df, total_score = score(dataframes)
+
+    if args.output:
+        output_path = args.output
+    else:
+        now = datetime.now()
+        date_str = now.strftime("%Y%m%d")
+        time_str = now.strftime("%H%M")
+        score_str = str(float(total_score))
+        output_path = f"data/merged_{date_str}_{time_str}_{score_str}.csv"
+
+    merged_df.to_csv(output_path, index=False)
