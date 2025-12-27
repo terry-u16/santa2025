@@ -55,8 +55,12 @@ pub(super) fn choose_trees_to_remove(
     let dists_sq = trees
         .iter()
         .map(|t| {
-            let centroid = t.center() + Tree::CENTROID.rotate(t.rotation());
-            centroid.dist_sq(target_point)
+            // TODO: 辺との距離を求める
+            t.calc_points()
+                .iter()
+                .map(|p| p.dist_sq(target_point))
+                .min_by_key(|d2| OrderedFloat(*d2))
+                .unwrap()
         })
         .collect_vec();
     let mut indices = (0..trees.len()).collect_vec();
