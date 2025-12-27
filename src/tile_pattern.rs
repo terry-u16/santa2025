@@ -234,7 +234,7 @@ fn calc_x_offset(theta: f64, x_half_offset: f64, y_half_offset: f64, y_offset: f
 
     for xi in 0..=200 {
         let x = xi as f64 * 0.01;
-        let tree1 = Tree::new(Vec2::new(x, 0.0), theta);
+        let tree1 = Tree::new(Vec2::new(x, y_offset), theta);
         let tree2 = Tree::new(Vec2::new(x + x_half_offset, y_half_offset), theta + PI);
 
         if trees
