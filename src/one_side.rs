@@ -7,6 +7,7 @@ mod tessellation;
 use crate::{
     annealer, common::util::ChangeMinMax, io, one_side::brush_up::brush_up_trees, tree::Tree,
 };
+use itertools::Itertools;
 use owo_colors::OwoColorize;
 use rand::{Rng, SeedableRng as _, seq::SliceRandom};
 use rand_pcg::Pcg64Dxsm;
@@ -30,7 +31,7 @@ pub fn run(
 
     loop {
         println!("Generating initial solutions by beam search...");
-        let mut trees = generate_init_by_beam(high_temp, low_temp, &mut rng)?;
+        let trees = generate_init_by_beam(high_temp, low_temp, &mut rng)?;
 
         let n = trees[0].len();
         let score = annealer::calc_actual_score(&trees[0]);
@@ -38,7 +39,12 @@ pub fn run(
         println!("Initial solution score: {:.6}", score);
         println!("Best known score for {} trees: {:.6}", n, best_score);
 
-        if score > best_score * threshold {
+        let mut init_trees = trees
+            .into_iter()
+            .filter(|ts| annealer::calc_actual_score(ts) <= best_score * threshold)
+            .collect_vec();
+
+        if init_trees.is_empty() {
             let message = format!(
                 "Initial solution is not good enough ({:.6} > {:.6} (= {:.6} x {})). Retrying...",
                 score,
@@ -62,12 +68,12 @@ pub fn run(
         println!("Running beam search...");
 
         // ベスト解は残す。それ以外はシャッフル
-        if trees.len() > 2 {
-            trees[1..].shuffle(&mut rng);
+        if init_trees.len() > 2 {
+            init_trees[1..].shuffle(&mut rng);
         }
 
         let trees = crate::beam::run_beam(
-            trees,
+            init_trees,
             high_temp,
             low_temp,
             beam_width,
