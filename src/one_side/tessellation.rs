@@ -1,12 +1,11 @@
-use std::f64::consts::FRAC_PI_2;
-
-use rand::Rng;
-
 use crate::{
     common::geo2d::Vec2,
+    io,
     tile_pattern::{self, Pos, Tile, TileConfig},
     tree::Tree,
 };
+use rand::Rng;
+use std::f64::consts::FRAC_PI_2;
 
 pub(super) struct Tessellation {
     all_trees: Vec<Tree>,
@@ -46,6 +45,7 @@ impl Tessellation {
             }
 
             let tessellation_type = rng.random_bool(0.5);
+            let flip = rng.random_bool(0.5);
             let theta = if tessellation_type {
                 rng.random_range(min_theta_type168..=max_theta_type168)
             } else {
@@ -53,6 +53,11 @@ impl Tessellation {
             };
 
             let mut trees = Self::generate_trees(nx, ny, tessellation_type, theta);
+
+            if flip {
+                trees = Self::flip_left_right(trees);
+            }
+
             let (mut lx, mut ly) = Self::calc_lx_ly(&trees);
 
             if lx > ly {
@@ -160,6 +165,23 @@ impl Tessellation {
             let rotation = tree.rotation();
             let new_center = Vec2::new(center.y, center.x);
             let new_rotation = -FRAC_PI_2 - rotation;
+            *tree = Tree::new(new_center, new_rotation);
+        }
+
+        trees
+    }
+
+    fn flip_left_right(mut trees: Vec<Tree>) -> Vec<Tree> {
+        let max_x = trees
+            .iter()
+            .map(|t| t.max_x())
+            .fold(f64::NEG_INFINITY, f64::max);
+
+        for tree in trees.iter_mut() {
+            let center = tree.center();
+            let rotation = tree.rotation();
+            let new_center = Vec2::new(max_x - center.x, center.y);
+            let new_rotation = -rotation;
             *tree = Tree::new(new_center, new_rotation);
         }
 
