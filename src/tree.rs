@@ -1,7 +1,10 @@
+mod combination;
+
 use crate::common::{
     geo2d::{Vec2, intersects4},
     simd::{AVX2_F64_W, AlignedF64},
 };
+use anyhow::Result;
 use num::Integer;
 use std::{arch::x86_64::*, ops::Index};
 
@@ -581,6 +584,31 @@ impl TreeSet {
 
     pub fn iter(&self) -> std::slice::Iter<'_, Tree> {
         self.trees.iter()
+    }
+
+    /// 衝突しない木の組み合わせを1つ探す
+    pub fn calc_placement_combination(&self, needed_count: usize) -> Result<Vec<Tree>> {
+        let collision_pairs = self.enumerate_collision_pairs();
+
+        if needed_count <= 4 {
+            combination::solve_k_clique(&self.trees, collision_pairs, needed_count)
+                .ok_or_else(|| anyhow::anyhow!("Failed to solve k-clique"))
+        } else {
+            combination::solve_mis_by_or_tools(&self.trees, collision_pairs, needed_count)
+        }
+    }
+
+    pub fn enumerate_collision_pairs(&self) -> Vec<[usize; 2]> {
+        let mut pairs = vec![];
+
+        for i in 0..self.len() {
+            let tree = &self[i];
+
+            let indices = self.enumerate_collision_indices(tree, Some(i));
+            pairs.extend(indices.into_iter().filter(|&j| j > i).map(|j| [i, j]));
+        }
+
+        pairs
     }
 }
 

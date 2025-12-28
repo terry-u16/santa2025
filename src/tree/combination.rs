@@ -1,5 +1,4 @@
 use crate::tree::Tree;
-use anyhow::Result;
 use fixedbitset::FixedBitSet;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -7,21 +6,8 @@ use std::{
     process::{Command, Stdio},
 };
 
-pub fn calc_tree_placement(
-    trees: Vec<Tree>,
-    collision_pairs: Vec<[usize; 2]>,
-    needed_count: usize,
-) -> Result<Vec<Tree>> {
-    if needed_count <= 4 {
-        solve_k_clique(trees, collision_pairs, needed_count)
-            .ok_or_else(|| anyhow::anyhow!("Failed to solve k-clique"))
-    } else {
-        solve_mis_by_or_tools(trees, collision_pairs, needed_count)
-    }
-}
-
-fn solve_k_clique(
-    trees: Vec<Tree>,
+pub(super) fn solve_k_clique(
+    trees: &[Tree],
     collision_pairs: Vec<[usize; 2]>,
     needed_count: usize,
 ) -> Option<Vec<Tree>> {
@@ -83,7 +69,7 @@ fn solve_k_clique(
 /// 衝突辺から「両立グラフ（補グラフ）」の隣接ビット集合を作る（n=500程度なら余裕）
 /// - 初期状態：自分以外は全部「両立」として立てる
 /// - 衝突辺が来たら、その2頂点間の両立を落とす
-pub fn build_adj_from_conflict(n: usize, conflict_edges: &[[usize; 2]]) -> Vec<FixedBitSet> {
+fn build_adj_from_conflict(n: usize, conflict_edges: &[[usize; 2]]) -> Vec<FixedBitSet> {
     let mut adj = (0..n)
         .map(|i| {
             let mut bs = FixedBitSet::with_capacity(n);
@@ -105,8 +91,8 @@ pub fn build_adj_from_conflict(n: usize, conflict_edges: &[[usize; 2]]) -> Vec<F
     adj
 }
 
-fn solve_mis_by_or_tools(
-    trees: Vec<Tree>,
+pub(super) fn solve_mis_by_or_tools(
+    trees: &[Tree],
     collision_pairs: Vec<[usize; 2]>,
     needed_count: usize,
 ) -> std::result::Result<Vec<Tree>, anyhow::Error> {
