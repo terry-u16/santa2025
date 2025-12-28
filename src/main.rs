@@ -3,9 +3,9 @@ pub mod beam;
 mod beam_loose_and_tighten;
 mod common;
 mod debug;
-mod one_side;
 mod io;
 mod iterative_annealing;
+mod one_side;
 mod rule_based_init_solution;
 mod tile_pattern;
 mod tree;
@@ -52,11 +52,17 @@ fn main() -> anyhow::Result<()> {
             beam_depth,
             neigh_count,
             path,
-        } => todo!(),
-        Commands::Debug => {
-            // debug::run_debug()
-            one_side::generate_init_by_beam(30)
-        }
+            threshold,
+        } => one_side::run(
+            high_temp,
+            low_temp,
+            beam_width,
+            beam_depth,
+            neigh_count,
+            threshold,
+            &path,
+        ),
+        Commands::Debug => debug::run_debug(),
     }
 }
 
@@ -112,6 +118,13 @@ enum Commands {
         beam_depth: usize,
         #[arg(short = 'n', long = "neigh", default_value_t = 16)]
         neigh_count: usize,
+        #[arg(
+            short = 't',
+            long = "threshold",
+            default_value_t = 1.015,
+            help = "初期解作成後にベスト解の何倍までならビームサーチに移行するか"
+        )]
+        threshold: f64,
         #[arg(short, long, default_value = SUBMISSION_PATH)]
         path: String,
     },

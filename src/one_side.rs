@@ -4,30 +4,112 @@ mod common;
 mod placement;
 mod tessellation;
 
-use crate::one_side::brush_up::brush_up_trees;
-use rand::{SeedableRng as _, seq::SliceRandom};
+use crate::{annealer, io, one_side::brush_up::brush_up_trees, tree::Tree};
+use owo_colors::OwoColorize;
+use rand::{Rng, SeedableRng as _, seq::SliceRandom};
 use rand_pcg::Pcg64Dxsm;
 
-pub fn generate_init_by_beam(n: usize) -> anyhow::Result<()> {
-    const BEAM_NEIGH_COUNT: usize = 20;
-    const BEAM_WIDTH: usize = 1000;
+pub fn run(
+    high_temp: f64,
+    low_temp: f64,
+    beam_width: usize,
+    beam_depth: usize,
+    neigh_count: usize,
+    threshold: f64,
+    path: &str,
+) -> anyhow::Result<()> {
+    let best_scores = io::load(path)?
+        .iter()
+        .map(|trees| annealer::calc_actual_score(trees))
+        .collect::<Vec<_>>();
+    let updater = io::SolutionUpdater::new(path)?;
+    let sender = updater.sender();
     let mut rng = Pcg64Dxsm::from_os_rng();
 
-    let tessellation = tessellation::Tessellation::generate(&mut rng);
+    loop {
+        println!("Generating initial solutions by beam search...");
+        let mut trees = generate_init_by_beam(high_temp, low_temp, &mut rng)?;
 
-    let mut trees = beam::run_beam(&tessellation, BEAM_WIDTH, BEAM_NEIGH_COUNT, &mut rng);
-    trees.shuffle(&mut rng);
+        let score = annealer::calc_actual_score(&trees[0]);
+        let best_score = best_scores[trees[0].len() - 1];
+        let n = trees[0].len();
+        println!("Initial solution score: {:.6}", score);
+        println!("Best known score for {} trees: {:.6}", n, best_score);
+        if score > best_score * threshold {
+            let message = format!(
+                "Initial solution is not good enough ({:.6} > {:.6} (= {:.6} x {})). Retrying...",
+                score,
+                best_score * threshold,
+                best_score,
+                threshold,
+            );
+            println!("{}", message.magenta());
+            continue;
+        } else {
+            let message = format!(
+                "Initial solution is good enough ({:.6} <= {:.6} (= {:.6} x {})). Proceeding to beam search...",
+                score,
+                best_score * threshold,
+                best_score,
+                threshold,
+            );
+            println!("{}", message.yellow());
+        }
+
+        println!("Running beam search...");
+
+        // ベスト解は残す。それ以外はシャッフル
+        if trees.len() > 2 {
+            trees[1..].shuffle(&mut rng);
+        }
+
+        let trees = crate::beam::run_beam(
+            trees,
+            high_temp,
+            low_temp,
+            beam_width,
+            beam_depth,
+            neigh_count,
+        );
+
+        let cand = io::Candidate::new(n, trees);
+        sender.send(io::Message::Update(cand)).unwrap();
+    }
+}
+
+pub fn generate_init_by_beam(
+    high_temp: f64,
+    low_temp: f64,
+    rng: &mut impl Rng,
+) -> anyhow::Result<Vec<Vec<Tree>>> {
+    const BEAM_NEIGH_COUNT: usize = 20;
+    const BEAM_WIDTH: usize = 1000;
+    const MAX_BRUSH_UP_COUNT: usize = 64;
+    let tessellation = tessellation::Tessellation::generate(rng);
+
+    println!(
+        "┗Generated tessellation patterns. (N = {}, Nx = {}, Ny = {}, type = {})",
+        tessellation.all_trees().len(),
+        tessellation.nx(),
+        tessellation.ny(),
+        tessellation.tessellation_type(),
+    );
+    println!("Running beam search to generate candidate solutions...");
+
+    let mut trees = beam::run_beam(&tessellation, BEAM_WIDTH, BEAM_NEIGH_COUNT, rng);
+    trees.shuffle(rng);
+    trees.truncate(MAX_BRUSH_UP_COUNT);
 
     let tree_count = trees[0].len();
     println!(
-        "Generated {} candidate solutions by beam search.",
+        "┣Generated {} candidate solutions by beam search.",
         trees.len()
     );
-    println!("Each solution has {} trees.", tree_count);
+    println!("┗Each solution has {} trees.", tree_count);
 
-    let trees = brush_up_trees(trees, tree_count, 1e-3, 1e-6);
+    println!("Running brush-up annealing...");
+    let trees = brush_up_trees(trees, tree_count, high_temp, low_temp);
+    println!("┗Completed brush-up annealing for candidate solutions.");
 
-    let best_trees = trees[0].clone();
-
-    Ok(())
+    Ok(trees)
 }

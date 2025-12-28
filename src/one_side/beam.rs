@@ -23,7 +23,7 @@ pub(super) fn run_beam(
         beam[turn].sort_unstable_by_key(|node| OrderedFloat(node.score));
         beam[turn].truncate(beam_width);
 
-        println!("[turn {}] beam size = {}", turn, beam[turn].len());
+        //println!("[turn {}] beam size = {}", turn, beam[turn].len());
 
         let next_nodes = beam[turn]
             .iter()
@@ -60,8 +60,6 @@ pub(super) fn run_beam(
 
         turn += 1;
     }
-
-    let m = beam.len() - 1;
 
     beam.last()
         .unwrap()

@@ -15,8 +15,6 @@ pub(super) fn brush_up_trees(
     high_temp: f64,
     low_temp: f64,
 ) -> Vec<Vec<Tree>> {
-    println!("Running brush-up annealing...");
-
     // CPUコア数に合わせて並列化
     let threads = std::thread::available_parallelism().map_or(8, |n| n.get());
     trees.truncate(threads);

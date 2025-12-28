@@ -14,6 +14,9 @@ pub(super) struct Tessellation {
     wall_left_x: f64,
     lx: f64,
     ly: f64,
+    nx: usize,
+    ny: usize,
+    tessellation_type: &'static str,
 }
 
 impl Tessellation {
@@ -74,17 +77,22 @@ impl Tessellation {
                 .map(|t| t.min_x())
                 .fold(f64::INFINITY, f64::min);
 
+            let tessellation_type = if tessellation_type {
+                "type168"
+            } else {
+                "type156"
+            };
+
+            /*
             println!("Tree count: {}", trees.len());
-            println!(
-                "Tessellation type: {}",
-                if tessellation_type { "168" } else { "156" }
-            );
+            println!("Tessellation type: {}", tessellation_type);
             println!("Theta (deg): {}", theta.to_degrees());
             println!("Lx: {}", lx);
             println!("Ly: {}", ly);
             println!("Width: {}", width);
             println!("Width with margin: {}", width_with_mergin);
             println!("Wall left x: {}", wall_left_x);
+            */
 
             //crate::io::vis(&trees);
             //crate::io::vis(&wall_trees);
@@ -95,6 +103,9 @@ impl Tessellation {
                 wall_left_x,
                 lx: width_with_mergin,
                 ly,
+                nx,
+                ny,
+                tessellation_type,
             };
         }
     }
@@ -208,5 +219,17 @@ impl Tessellation {
 
     pub fn ly(&self) -> f64 {
         self.ly
+    }
+
+    pub fn nx(&self) -> usize {
+        self.nx
+    }
+
+    pub fn ny(&self) -> usize {
+        self.ny
+    }
+
+    pub fn tessellation_type(&self) -> &str {
+        self.tessellation_type
     }
 }

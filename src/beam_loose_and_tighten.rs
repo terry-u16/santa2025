@@ -69,7 +69,7 @@ pub fn run(
             };
 
             let trees = beam::run_beam(
-                &trees,
+                vec![trees],
                 high_temp,
                 low_temp,
                 beam_width,
