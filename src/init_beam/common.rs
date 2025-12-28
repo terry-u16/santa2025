@@ -81,4 +81,8 @@ impl ConvexHullY {
         new_points.extend_from_slice(points);
         ConvexHullY::new(new_points)
     }
+
+    pub fn points(&self) -> &[Vec2] {
+        self.convex_hull.points()
+    }
 }

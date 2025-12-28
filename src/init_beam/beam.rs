@@ -17,17 +17,16 @@ pub(super) fn run_beam(
     beam_neigh_count: usize,
     rng: &mut impl rand::Rng,
 ) {
-    let mut beam = vec![BeamNode::new(vec![], side_length_x, rng)];
-    let mut best_trees = vec![];
+    let mut beam = vec![vec![BeamNode::new(vec![], side_length_x, rng)]];
+    let mut turn = 0;
 
-    while beam.len() > 0 {
-        println!(
-            "Placeing {}-th tree, beam size = {}",
-            best_trees.len() + 1,
-            beam.len()
-        );
+    while turn < beam.len() {
+        beam[turn].sort_unstable_by_key(|node| OrderedFloat(node.score));
+        beam[turn].truncate(beam_width);
 
-        let mut next_beam = beam
+        println!("[turn {}] beam size = {}", turn, beam[turn].len());
+
+        let next_nodes = beam[turn]
             .iter()
             .flat_map(|node| (0..beam_neigh_count).map(move |_| node))
             .collect_vec()
@@ -35,39 +34,44 @@ pub(super) fn run_beam(
             .map(|node| {
                 let mut rng = Pcg64Dxsm::from_os_rng();
 
-                let new_tree = placement::place_tree(
+                let new_trees = placement::place_tree(
                     &node.placed_trees,
                     side_length_x,
                     side_length_y,
                     &mut rng,
                 );
 
-                new_tree.ok().map(|new_tree| {
+                new_trees.ok().map(|new_tree| {
                     let mut new_trees = node.placed_trees.clone();
-                    new_trees.push(new_tree);
+                    new_trees.extend_from_slice(&new_tree);
                     BeamNode::new(new_trees, side_length_x, &mut rng)
                 })
             })
             .flatten()
             .collect::<Vec<_>>();
 
-        best_trees = match next_beam.choose(rng) {
-            Some(node) => node.placed_trees.clone(),
-            None => {
-                println!("No more tree can be placed, stopping.");
-                break;
+        for node in next_nodes {
+            while beam.len() <= node.placed_trees.len() {
+                beam.push(vec![]);
             }
-        };
 
-        next_beam.sort_unstable_by_key(|node| OrderedFloat(node.score));
-        next_beam.truncate(beam_width);
+            beam[node.placed_trees.len()].push(node);
+        }
 
-        beam = next_beam;
+        turn += 1;
     }
 
-    println!("Placed {} trees.", best_trees.len());
+    let trees = beam
+        .last()
+        .unwrap()
+        .choose(rng)
+        .unwrap()
+        .placed_trees
+        .clone();
 
-    crate::io::vis(&best_trees).unwrap();
+    println!("Placed {} trees.", trees.len());
+
+    crate::io::vis(&trees).unwrap();
 }
 
 #[derive(Clone)]

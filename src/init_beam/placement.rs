@@ -7,6 +7,8 @@ use crate::{
     neighbors,
     tree::{Tree, TreeSet},
 };
+use anyhow::ensure;
+use ordered_float::OrderedFloat;
 use rand::Rng;
 use rand_distr::{Distribution as _, Normal};
 use std::f64::consts::PI;
@@ -16,8 +18,8 @@ pub fn place_tree(
     lx: f64,
     ly: f64,
     rng: &mut impl rand::Rng,
-) -> anyhow::Result<Tree> {
-    let env = Env::new(placed_trees, lx, ly, rng);
+) -> anyhow::Result<Vec<Tree>> {
+    let env = Env::new(placed_trees, lx, ly);
     let state = State::random_new(&env, rng)?;
     let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 16>(
         &env,
@@ -28,7 +30,7 @@ pub fn place_tree(
         rng.random(),
     );
 
-    Ok(state.tree)
+    Ok(state.trees.trees().clone())
 }
 
 neighbors! {
@@ -45,16 +47,13 @@ pub struct Env {
     placed_convex_hull: ConvexHullY,
     lx: f64,
     ly: f64,
-    /// このx座標に寄せるような力を働かせる
-    target_x: f64,
 }
 
 impl Env {
     const START_SCALE: f64 = 1.0;
     const END_SCALE: f64 = 1e-2;
-    const X_COEF: f64 = 0.2;
 
-    fn new(placed_trees: &[Tree], lx: f64, ly: f64, rng: &mut impl Rng) -> Self {
+    fn new(placed_trees: &[Tree], lx: f64, ly: f64) -> Self {
         let mut points = vec![Vec2::ZERO, Vec2::new(lx, 0.0)];
 
         for tree in placed_trees.iter() {
@@ -62,14 +61,12 @@ impl Env {
         }
 
         let placed_convex_hull = ConvexHullY::new(points);
-        let target_x = rng.random_range(0.0..lx);
 
         Self {
             placed_trees: TreeSet::new(placed_trees.to_vec()),
             placed_convex_hull,
             lx,
             ly,
-            target_x,
         }
     }
 
@@ -88,20 +85,45 @@ impl Env {
 
 #[derive(Clone)]
 pub struct State {
-    tree: Tree,
+    trees: TreeSet,
+    tree_count: usize,
 }
 
 impl State {
     fn random_new(env: &Env, rng: &mut impl Rng) -> anyhow::Result<Self> {
-        const MAX_TRIALS: usize = 1000;
+        const MAX_TRIALS: usize = 100;
+        let mut candidates = Vec::with_capacity(MAX_TRIALS);
+        let new_tree_count = rng.random_range(1..=3);
+
+        // 適当に置く候補の領域を設定
+        let min_y = env
+            .placed_convex_hull
+            .points()
+            .iter()
+            .filter(|p| p.y > 0.0)
+            .map(|p| (p.y - 1.0).max(0.0))
+            .min_by_key(|&y| OrderedFloat(y))
+            .unwrap_or(0.0);
 
         for _ in 0..MAX_TRIALS {
             let x = rng.random_range(0.0..env.lx);
-            let y = rng.random_range(0.0..env.ly);
+            let y = rng.random_range(min_y..env.ly);
             let theta = rng.random_range(-PI..PI);
             let tree = Tree::new(Vec2::new(x, y), theta);
             if env.is_valid(&tree) {
-                return Ok(Self { tree });
+                candidates.push(tree);
+            }
+        }
+
+        ensure!(!candidates.is_empty(), "No candidate trees generated");
+
+        let tree_set = TreeSet::new(candidates);
+
+        for new_tree_count in (1..=new_tree_count).rev() {
+            if let Ok(trees) = tree_set.calc_placement_combination(new_tree_count) {
+                let trees = TreeSet::new(trees);
+                let tree_count = trees.len();
+                return Ok(Self { trees, tree_count });
             }
         }
 
@@ -114,21 +136,23 @@ impl annealing::State for State {
     type Score = SingleScore;
 
     fn score(&self, env: &Self::Env) -> Self::Score {
-        let convex_hull = env
-            .placed_convex_hull
-            .add_points(&self.tree.calc_convex_hull());
+        let convex_hull = env.placed_convex_hull.add_points(
+            &self
+                .trees
+                .iter()
+                .flat_map(|t| t.calc_convex_hull())
+                .collect::<Vec<_>>(),
+        );
         let area = convex_hull.calc_area();
 
-        // 目標のx座標からの距離に応じてペナルティを課す
-        let x_diff = (self.tree.calc_centroid().x - env.target_x).abs();
-        let penalty = area + x_diff * Env::X_COEF;
-        SingleScore(-penalty)
+        SingleScore(-area)
     }
 }
 
 struct MoveTree {
     old_tree: Tree,
     new_tree: Tree,
+    tree_index: usize,
 }
 
 impl annealing::Neighbor for MoveTree {
@@ -141,10 +165,11 @@ impl annealing::Neighbor for MoveTree {
         rng: &mut annealing::AnnealingRng,
         progress: f64,
     ) -> Option<Self> {
-        let old_tree = state.tree.clone();
         let scale = env.calc_scale(progress);
         let xy_dist = Normal::new(0.0, scale).unwrap();
         let theta_dist = Normal::new(0.0, PI * scale).unwrap();
+        let tree_index = rng.random_range(0..state.tree_count);
+        let old_tree = state.trees[tree_index].clone();
 
         let dx = xy_dist.sample(rng);
         let dy = xy_dist.sample(rng);
@@ -164,8 +189,12 @@ impl annealing::Neighbor for MoveTree {
 
         let new_tree = Tree::new(v, theta);
 
-        if env.is_valid(&new_tree) {
-            Some(Self { old_tree, new_tree })
+        if !state.trees.check_collision(&new_tree, Some(tree_index)) && env.is_valid(&new_tree) {
+            Some(Self {
+                old_tree,
+                new_tree,
+                tree_index,
+            })
         } else {
             // 二分探索
             const THRESHOLD: f64 = 1e-3;
@@ -191,7 +220,9 @@ impl annealing::Neighbor for MoveTree {
 
                 let mid_tree = Tree::new(mid_v, mid_theta);
 
-                if env.is_valid(&mid_tree) {
+                if !state.trees.check_collision(&mid_tree, Some(tree_index))
+                    && env.is_valid(&mid_tree)
+                {
                     ok = mid;
                     new_tree = mid_tree;
                 } else {
@@ -199,12 +230,16 @@ impl annealing::Neighbor for MoveTree {
                 }
             }
 
-            Some(Self { old_tree, new_tree })
+            Some(Self {
+                old_tree,
+                new_tree,
+                tree_index,
+            })
         }
     }
 
     fn preprocess(&mut self, _env: &Self::Env, state: &mut Self::State) {
-        state.tree = self.new_tree.clone();
+        state.trees.set_tree(self.tree_index, self.new_tree.clone());
     }
 
     fn postprocess(self, _env: &Self::Env, _state: &mut Self::State) {
@@ -212,6 +247,6 @@ impl annealing::Neighbor for MoveTree {
     }
 
     fn rollback(self, _env: &Self::Env, state: &mut Self::State) {
-        state.tree = self.old_tree;
+        state.trees.set_tree(self.tree_index, self.old_tree.clone());
     }
 }
