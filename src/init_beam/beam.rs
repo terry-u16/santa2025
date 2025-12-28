@@ -1,6 +1,6 @@
 use itertools::Itertools as _;
 use ordered_float::OrderedFloat;
-use rand::{SeedableRng as _, seq::IndexedRandom as _};
+use rand::SeedableRng as _;
 use rand_pcg::Pcg64Dxsm;
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 
@@ -15,7 +15,7 @@ pub(super) fn run_beam(
     beam_width: usize,
     beam_neigh_count: usize,
     rng: &mut impl rand::Rng,
-) {
+) -> Vec<Vec<Tree>> {
     let mut beam = vec![vec![BeamNode::new(vec![], tessellation.lx(), rng)]];
     let mut turn = 0;
 
@@ -61,20 +61,17 @@ pub(super) fn run_beam(
         turn += 1;
     }
 
-    let mut trees = tessellation.all_trees().clone();
+    let m = beam.len() - 1;
 
-    let placed_trees = beam
-        .last()
+    beam.last()
         .unwrap()
-        .choose(rng)
-        .unwrap()
-        .placed_trees
-        .clone();
-    println!("Placed {} trees.", placed_trees.len());
-
-    trees.extend(placed_trees);
-
-    crate::io::vis(&trees).unwrap();
+        .iter()
+        .map(|node| {
+            let mut trees = tessellation.all_trees().clone();
+            trees.extend_from_slice(&node.placed_trees);
+            trees
+        })
+        .collect()
 }
 
 #[derive(Clone)]
