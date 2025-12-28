@@ -49,7 +49,10 @@ pub(super) fn run_beam(
             let next_n = tessellation.all_trees().len() + node.placed_trees.len();
 
             // Nが200を超えるほどのスペースがある場合、効率が悪いので打ち切る
-            ensure!(next_n <= 200, "Number of trees exceeded 200: {}", next_n);
+            ensure!(
+                next_n <= 200,
+                "Number of trees exceeded 200 (Too much space)",
+            );
 
             while beam.len() <= node.placed_trees.len() {
                 beam.push(vec![]);

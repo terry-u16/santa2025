@@ -31,7 +31,13 @@ pub fn run(
 
     loop {
         println!("Generating initial solutions by beam search...");
-        let trees = generate_init_by_beam(high_temp, low_temp, &mut rng)?;
+        let trees = match generate_init_by_beam(high_temp, low_temp, &mut rng) {
+            Ok(trees) => trees,
+            Err(e) => {
+                println!("Failed to generate initial solutions: {}", e);
+                continue;
+            }
+        };
 
         let n = trees[0].len();
         let score = annealer::calc_actual_score(&trees[0]);
