@@ -3,7 +3,7 @@ use crate::{
         annealing::{self, SimdSelector, SingleScore},
         geo2d::Vec2,
     },
-    init_beam::common::ConvexHullY,
+    init_beam::{common::ConvexHullY, tessellation::Tessellation},
     neighbors,
     tree::{Tree, TreeSet},
 };
@@ -15,11 +15,10 @@ use std::f64::consts::PI;
 
 pub fn place_tree(
     placed_trees: &[Tree],
-    lx: f64,
-    ly: f64,
+    tessellation: &Tessellation,
     rng: &mut impl rand::Rng,
 ) -> anyhow::Result<Vec<Tree>> {
-    let env = Env::new(placed_trees, lx, ly);
+    let env = Env::new(placed_trees, tessellation);
     let state = State::random_new(&env, rng)?;
     let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 16>(
         &env,
@@ -47,26 +46,36 @@ pub struct Env {
     placed_convex_hull: ConvexHullY,
     lx: f64,
     ly: f64,
+    wall_left_x: f64,
 }
 
 impl Env {
     const START_SCALE: f64 = 1.0;
     const END_SCALE: f64 = 1e-2;
 
-    fn new(placed_trees: &[Tree], lx: f64, ly: f64) -> Self {
-        let mut points = vec![Vec2::ZERO, Vec2::new(lx, 0.0)];
+    fn new(placed_trees: &[Tree], tessellation: &Tessellation) -> Self {
+        let points = vec![Vec2::ZERO, Vec2::new(tessellation.lx(), 0.0)];
+        let mut placed_convex_hull = ConvexHullY::new(points);
 
-        for tree in placed_trees.iter() {
-            points.extend_from_slice(&tree.calc_convex_hull());
-        }
+        // 凸包はビームで置いたツリーのみで計算
+        placed_convex_hull = placed_convex_hull.add_trees(placed_trees);
 
-        let placed_convex_hull = ConvexHullY::new(points);
+        // 壁になっているツリーと既に配置されているツリーの両方との衝突判定を行うためにまとめる
+        let placed_trees = TreeSet::new(
+            tessellation
+                .wall_trees()
+                .iter()
+                .chain(placed_trees.iter())
+                .cloned()
+                .collect(),
+        );
 
         Self {
-            placed_trees: TreeSet::new(placed_trees.to_vec()),
+            placed_trees,
             placed_convex_hull,
-            lx,
-            ly,
+            lx: tessellation.lx(),
+            ly: tessellation.ly(),
+            wall_left_x: tessellation.wall_left_x(),
         }
     }
 
@@ -75,7 +84,7 @@ impl Env {
     }
 
     fn is_valid(&self, tree: &Tree) -> bool {
-        tree.min_x() >= 0.0
+        tree.min_x() >= self.wall_left_x
             && tree.max_x() <= self.lx
             && tree.min_y() >= 0.0
             && tree.max_y() <= self.ly
@@ -136,13 +145,7 @@ impl annealing::State for State {
     type Score = SingleScore;
 
     fn score(&self, env: &Self::Env) -> Self::Score {
-        let convex_hull = env.placed_convex_hull.add_points(
-            &self
-                .trees
-                .iter()
-                .flat_map(|t| t.calc_convex_hull())
-                .collect::<Vec<_>>(),
-        );
+        let convex_hull = env.placed_convex_hull.add_trees(self.trees.trees());
         let area = convex_hull.calc_area();
 
         SingleScore(-area)

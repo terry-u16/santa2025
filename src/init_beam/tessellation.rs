@@ -12,6 +12,8 @@ pub(super) struct Tessellation {
     all_trees: Vec<Tree>,
     wall_trees: Vec<Tree>,
     wall_left_x: f64,
+    lx: f64,
+    ly: f64,
 }
 
 impl Tessellation {
@@ -20,9 +22,10 @@ impl Tessellation {
     const MAX_NX: usize = 14;
     const MIN_NY: usize = 3;
     const MAX_NY: usize = 8;
-    const MAX_WIDTH_MERGIN: f64 = 0.1; // ビムサするレーン幅に追加する最大の余裕
+    const MIN_WIDTH_MERGIN: f64 = 0.02; // ビムサするレーン幅に追加する最小の余裕
+    const MAX_WIDTH_MERGIN: f64 = 0.2; // ビムサするレーン幅に追加する最大の余裕
     const MIN_WIDTH: f64 = 0.8; // ビムサする最小レーン幅
-    const MAX_WIDTH: f64 = 3.0; // ビムサする最大レーン幅
+    const MAX_WIDTH: f64 = 1.5; // ビムサする最大レーン幅
 
     pub fn generate(rng: &mut impl Rng) -> Self {
         let min_theta_type156 = 20.0f64.to_radians();
@@ -57,7 +60,8 @@ impl Tessellation {
             assert!(lx <= ly);
 
             let width = ly - lx;
-            let width_with_mergin = width + rng.random_range(0.0..=Self::MAX_WIDTH_MERGIN);
+            let width_with_mergin =
+                width + rng.random_range(Self::MIN_WIDTH_MERGIN..=Self::MAX_WIDTH_MERGIN);
 
             if width_with_mergin < Self::MIN_WIDTH || Self::MAX_WIDTH < width_with_mergin {
                 continue;
@@ -89,6 +93,8 @@ impl Tessellation {
                 all_trees: trees,
                 wall_trees,
                 wall_left_x,
+                lx: width_with_mergin,
+                ly,
             };
         }
     }
@@ -166,14 +172,19 @@ impl Tessellation {
     }
 
     fn get_wall_trees(trees: &[Tree]) -> Vec<Tree> {
-        let max_x = trees
+        let max_x1 = trees
             .iter()
             .map(|t| t.max_x())
+            .fold(f64::NEG_INFINITY, f64::max);
+        let max_x2 = trees
+            .iter()
+            .map(|t| t.max_x())
+            .filter(|&x| x < max_x1)
             .fold(f64::NEG_INFINITY, f64::max);
 
         let wall_trees = trees
             .iter()
-            .filter(|t| t.max_x() == max_x)
+            .filter(|t| t.max_x() == max_x1 || t.max_x() == max_x2)
             .cloned()
             .collect();
         wall_trees
@@ -189,5 +200,13 @@ impl Tessellation {
 
     pub fn wall_left_x(&self) -> f64 {
         self.wall_left_x
+    }
+
+    pub fn lx(&self) -> f64 {
+        self.lx
+    }
+
+    pub fn ly(&self) -> f64 {
+        self.ly
     }
 }

@@ -1,6 +1,9 @@
-use crate::common::{
-    geo2d::{ConvexHull, Vec2},
-    util::ChangeMinMax as _,
+use crate::{
+    common::{
+        geo2d::{ConvexHull, Vec2},
+        util::ChangeMinMax as _,
+    },
+    tree::Tree,
 };
 
 /// Y方向にツリーを積み上げていく凸包
@@ -76,9 +79,31 @@ impl ConvexHullY {
         self.convex_hull.calc_area()
     }
 
-    pub fn add_points(&self, points: &[Vec2]) -> Self {
+    pub fn add_trees(&self, trees: &[Tree]) -> Self {
         let mut new_points = self.convex_hull.points().clone();
-        new_points.extend_from_slice(points);
+
+        for tree in trees.iter() {
+            let tree_convex_hull = tree.calc_convex_hull();
+            let tree_points = tree.calc_points();
+
+            // x座標が0以上のもののみ追加
+            new_points.extend(tree_convex_hull.into_iter().filter(|p| p.x >= 0.0));
+
+            // 線分がx=0を横切る場合、その交点も追加
+            for i in 0..tree_points.len() {
+                let p1 = tree_points[i];
+                let p2 = tree_points[(i + 1) % tree_points.len()];
+
+                if (p1.x < 0.0 && p2.x > 0.0) || (p1.x > 0.0 && p2.x < 0.0) {
+                    let t = -p1.x / (p2.x - p1.x);
+                    let y = p1.y + t * (p2.y - p1.y);
+                    new_points.push(Vec2::new(0.0, y));
+                }
+            }
+        }
+
+        assert!(new_points.iter().all(|p| p.x >= 0.0 && p.y >= 0.0));
+
         ConvexHullY::new(new_points)
     }
 

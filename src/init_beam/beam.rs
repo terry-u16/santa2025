@@ -6,18 +6,17 @@ use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 
 use crate::{
     common::geo2d::Vec2,
-    init_beam::{common::ConvexHullY, placement},
+    init_beam::{common::ConvexHullY, placement, tessellation::Tessellation},
     tree::Tree,
 };
 
 pub(super) fn run_beam(
-    side_length_x: f64,
-    side_length_y: f64,
+    tessellation: &Tessellation,
     beam_width: usize,
     beam_neigh_count: usize,
     rng: &mut impl rand::Rng,
 ) {
-    let mut beam = vec![vec![BeamNode::new(vec![], side_length_x, rng)]];
+    let mut beam = vec![vec![BeamNode::new(vec![], tessellation.lx(), rng)]];
     let mut turn = 0;
 
     while turn < beam.len() {
@@ -34,23 +33,24 @@ pub(super) fn run_beam(
             .map(|node| {
                 let mut rng = Pcg64Dxsm::from_os_rng();
 
-                let new_trees = placement::place_tree(
-                    &node.placed_trees,
-                    side_length_x,
-                    side_length_y,
-                    &mut rng,
-                );
+                let new_trees = placement::place_tree(&node.placed_trees, tessellation, &mut rng);
 
                 new_trees.ok().map(|new_tree| {
                     let mut new_trees = node.placed_trees.clone();
                     new_trees.extend_from_slice(&new_tree);
-                    BeamNode::new(new_trees, side_length_x, &mut rng)
+                    BeamNode::new(new_trees, tessellation.lx(), &mut rng)
                 })
             })
             .flatten()
             .collect::<Vec<_>>();
 
         for node in next_nodes {
+            let next_n = tessellation.all_trees().len() + node.placed_trees.len();
+
+            if next_n > 200 {
+                continue;
+            }
+
             while beam.len() <= node.placed_trees.len() {
                 beam.push(vec![]);
             }
@@ -61,15 +61,18 @@ pub(super) fn run_beam(
         turn += 1;
     }
 
-    let trees = beam
+    let mut trees = tessellation.all_trees().clone();
+
+    let placed_trees = beam
         .last()
         .unwrap()
         .choose(rng)
         .unwrap()
         .placed_trees
         .clone();
+    println!("Placed {} trees.", placed_trees.len());
 
-    println!("Placed {} trees.", trees.len());
+    trees.extend(placed_trees);
 
     crate::io::vis(&trees).unwrap();
 }
@@ -82,12 +85,8 @@ struct BeamNode {
 
 impl BeamNode {
     fn new(placed_trees: Vec<Tree>, lx: f64, rng: &mut impl rand::Rng) -> Self {
-        let mut convex_hull_points = vec![Vec2::ZERO, Vec2::new(lx, 0.0)];
-        for tree in placed_trees.iter() {
-            convex_hull_points.extend_from_slice(&tree.calc_convex_hull());
-        }
-
-        let convex_hull = ConvexHullY::new(convex_hull_points);
+        let mut convex_hull = ConvexHullY::new(vec![Vec2::ZERO, Vec2::new(lx, 0.0)]);
+        convex_hull = convex_hull.add_trees(&placed_trees);
         let area = convex_hull.calc_area();
 
         const TREE_AREA: f64 = 0.245625;
