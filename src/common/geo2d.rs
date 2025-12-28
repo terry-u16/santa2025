@@ -4,6 +4,7 @@ use std::{
     ops::{Add, AddAssign, Div, Mul, MulAssign, Neg, Sub, SubAssign},
 };
 
+use ordered_float::OrderedFloat;
 use robust::Coord;
 
 /// 2次元ベクトルを表す構造体
@@ -55,9 +56,25 @@ impl Vec2 {
         (self.x * p.y) - (self.y * p.x)
     }
 
+    /// ベクトルを回転させる
     pub fn rotate(&self, angle: f64) -> Self {
         let (sin, cos) = angle.sin_cos();
         Self::new(self.x * cos - self.y * sin, self.x * sin + self.y * cos)
+    }
+
+    /// self -> p0 -> p1 の折れ曲がり方向を判定する
+    pub fn turn_direction(&self, p0: &Self, p1: &Self) -> TurnDirection {
+        let a = *p0 - *self;
+        let b = *p1 - *self;
+        let cross = a.cross(&b).signum();
+
+        if cross > 0.0 {
+            TurnDirection::Left
+        } else if cross < 0.0 {
+            TurnDirection::Right
+        } else {
+            TurnDirection::Colinear
+        }
     }
 }
 
@@ -190,6 +207,18 @@ impl Into<Coord<f64>> for Vec2 {
     }
 }
 
+/// 2次元の回転方向を表す列挙型
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum TurnDirection {
+    /// 時計回り（右回り）
+    Right = 0,
+    /// 同一直線上
+    Colinear = 1,
+    /// 反時計回り（左回り）
+    Left = 2,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Segment {
     pub p0: Vec2,
@@ -259,4 +288,95 @@ pub unsafe fn intersects4(
     let cond1 = _mm256_movemask_pd(mask1);
 
     (cond0 & cond1) != 0
+}
+
+#[derive(Debug, Clone)]
+pub struct ConvexHull {
+    points: Vec<Vec2>,
+    len: usize,
+}
+
+impl ConvexHull {
+    pub fn new(mut points: Vec<Vec2>) -> Self {
+        points.sort_unstable_by_key(|p| (OrderedFloat(p.x), OrderedFloat(p.y)));
+        points.dedup();
+
+        if points.len() <= 2 {
+            let len = points.len();
+            return Self { points, len };
+        }
+
+        let mut lower: Vec<Vec2> = vec![];
+
+        for &p in &points {
+            while lower.len() >= 2 {
+                let q = lower[lower.len() - 1];
+                let r = lower[lower.len() - 2];
+
+                if r.turn_direction(&q, &p) != TurnDirection::Left {
+                    lower.pop();
+                } else {
+                    break;
+                }
+            }
+
+            lower.push(p);
+        }
+
+        let mut upper: Vec<Vec2> = vec![];
+
+        for &p in points.iter().rev() {
+            while upper.len() >= 2 {
+                let q = upper[upper.len() - 1];
+                let r = upper[upper.len() - 2];
+
+                if r.turn_direction(&q, &p) != TurnDirection::Left {
+                    upper.pop();
+                } else {
+                    break;
+                }
+            }
+
+            upper.push(p);
+        }
+
+        lower.pop();
+        upper.pop();
+        lower.extend(upper);
+        let len = lower.len();
+
+        Self { points: lower, len }
+    }
+
+    pub fn add_points(&self, points: &[Vec2]) -> Self {
+        let mut new_points = self.points.clone();
+        new_points.extend_from_slice(points);
+        ConvexHull::new(new_points)
+    }
+
+    pub fn calc_area(&self) -> f64 {
+        let n = self.points.len();
+
+        if n < 3 {
+            return 0.0;
+        }
+
+        let mut area = 0.0;
+
+        for i in 0..n {
+            let p0 = self.points[i];
+            let p1 = self.points[(i + 1) % n];
+            area += p0.cross(&p1);
+        }
+
+        area.abs() * 0.5
+    }
+
+    pub fn points(&self) -> &Vec<Vec2> {
+        &self.points
+    }
+
+    pub fn len(&self) -> usize {
+        self.len
+    }
 }

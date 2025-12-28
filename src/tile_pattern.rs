@@ -155,12 +155,19 @@ pub fn tile_trees(tiles: &[Tile], config: &TileConfig) -> Vec<Tree> {
         trees.push(config.place_tree(tile));
     }
 
-    // 重心を原点に移動
-    let sum = trees.iter().fold(Vec2::ZERO, |acc, t| acc + t.center());
-    let center = sum / (trees.len() as f64);
+    // min_x, min_yを原点に合わせる
+    let min_x = trees
+        .iter()
+        .map(|t| t.min_x())
+        .fold(f64::INFINITY, f64::min);
+    let min_y = trees
+        .iter()
+        .map(|t| t.min_y())
+        .fold(f64::INFINITY, f64::min);
+    let dv = -Vec2::new(min_x, min_y);
 
     for tree in trees.iter_mut() {
-        let new_center = tree.center() - center;
+        let new_center = tree.center() + dv;
         *tree = Tree::new(new_center, tree.rotation());
     }
 

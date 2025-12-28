@@ -14,20 +14,19 @@ pub fn sample_candidates(
     remove_count: usize,
     square: &Square,
     rng: &mut impl Rng,
-) -> Result<(Vec<Tree>, Vec<[usize; 2]>)> {
+) -> Result<Vec<Tree>> {
     let collision_checker = TreeSet::new(trees.clone());
     let init_tree = place_one_tree(&collision_checker, target_point, square, rng)?;
-    
+
     if remove_count == 1 {
-        return Ok((vec![init_tree], vec![]));
+        return Ok(vec![init_tree]);
     }
 
     let sampled_trees = sample_mcmc(&collision_checker, init_tree, square, rng);
 
     let trees = shuffle_trees(rng, sampled_trees);
-    let pairs = enumerate_collision_pairs(trees.clone());
 
-    Ok((trees, pairs))
+    Ok(trees)
 }
 
 fn place_one_tree(
@@ -113,18 +112,4 @@ fn shuffle_trees(rng: &mut impl Rng, sampled_trees: Vec<Tree>) -> Vec<Tree> {
         .map(|&i| sampled_trees[i].clone())
         .collect::<Vec<Tree>>();
     trees
-}
-
-fn enumerate_collision_pairs(trees: Vec<Tree>) -> Vec<[usize; 2]> {
-    let trees = TreeSet::new(trees);
-    let mut pairs = vec![];
-
-    for i in 0..trees.len() {
-        let tree = &trees[i];
-
-        let indices = trees.enumerate_collision_indices(tree, Some(i));
-        pairs.extend(indices.into_iter().filter(|&j| j > i).map(|j| [i, j]));
-    }
-
-    pairs
 }

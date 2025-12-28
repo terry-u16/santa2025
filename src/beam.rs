@@ -3,6 +3,7 @@ use crate::{
     tree::Tree,
 };
 use itertools::Itertools as _;
+use ordered_float::OrderedFloat;
 use owo_colors::OwoColorize as _;
 use rand::SeedableRng as _;
 use rand_pcg::Pcg64Dxsm;
@@ -11,19 +12,25 @@ use rustc_hash::{FxHashSet, FxHasher};
 use std::hash::{Hash as _, Hasher as _};
 
 pub fn run_beam(
-    trees: &[Tree],
+    trees: Vec<Vec<Tree>>,
     high_temp: f64,
     low_temp: f64,
     beam_width: usize,
     beam_depth: usize,
     neigh_count: usize,
 ) -> Vec<Tree> {
-    let n = trees.len();
+    let n = trees[0].len();
     eprintln!("[Solving for n = {}]", n);
 
-    let mut beam = vec![BeamNode::new(trees.to_vec(), vec![])];
+    let mut beam = trees
+        .into_iter()
+        .map(|trees| BeamNode::new(trees, vec![]))
+        .collect::<Vec<_>>();
+    beam.truncate(beam_width);
+    beam.sort_unstable_by_key(|node| OrderedFloat(node.score));
+
     let mut best_node = beam[0].clone();
-    eprintln!("turn 0: {}", (beam[0].score * 1e6).round() as i64);
+    show_scores(0, &beam);
 
     for turn in 1..=beam_depth {
         let neigh_count = neigh_count * beam_width / beam.len();
@@ -56,11 +63,7 @@ pub fn run_beam(
 
         next_beam.truncate(beam_width);
 
-        let output = next_beam
-            .iter()
-            .map(|node| format!("{}", (node.score * 1e6).round() as i64))
-            .join(", ");
-        eprintln!("turn {}: {}", turn, output);
+        show_scores(turn, &next_beam);
 
         if next_beam[0].score < best_node.score {
             best_node = next_beam[0].clone();
@@ -77,6 +80,14 @@ pub fn run_beam(
     eprintln!("{}", format!("best history: {}", history).yellow());
 
     best_node.trees.clone()
+}
+
+fn show_scores(turn: usize, beam: &Vec<BeamNode>) {
+    let output = beam
+        .iter()
+        .map(|node| format!("{}", (node.score * 1e6).round() as i64))
+        .join(", ");
+    eprintln!("turn {}: {}", turn, output);
 }
 
 #[derive(Debug, Clone)]

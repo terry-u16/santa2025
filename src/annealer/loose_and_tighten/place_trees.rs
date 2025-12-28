@@ -1,7 +1,10 @@
-mod maximum_independent_set;
 mod mcmc;
 
-use crate::{annealer::loose_and_tighten::Square, common::geo2d::Vec2, tree::Tree};
+use crate::{
+    annealer::loose_and_tighten::Square,
+    common::geo2d::Vec2,
+    tree::{Tree, TreeSet},
+};
 use anyhow::Result;
 use rand::Rng;
 
@@ -12,10 +15,10 @@ pub(super) fn place_trees(
     remove_count: usize,
     rng: &mut impl Rng,
 ) -> Result<Vec<Tree>> {
-    let (sampled_trees, collision_pairs) =
+    let sampled_trees =
         mcmc::sample_candidates(trees.clone(), target_point, remove_count, square, rng)?;
-    let new_trees =
-        maximum_independent_set::calc_tree_placement(sampled_trees, collision_pairs, remove_count)?;
+    let tree_set = TreeSet::new(sampled_trees);
+    let new_trees = tree_set.calc_placement_combination(remove_count)?;
     trees.extend_from_slice(&new_trees);
     Ok(trees)
 }

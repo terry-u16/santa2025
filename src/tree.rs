@@ -1,7 +1,10 @@
+mod combination;
+
 use crate::common::{
     geo2d::{Vec2, intersects4},
     simd::{AVX2_F64_W, AlignedF64},
 };
+use anyhow::Result;
 use num::Integer;
 use std::{arch::x86_64::*, ops::Index};
 
@@ -48,6 +51,34 @@ impl Tree {
     pub const CENTROID: Vec2 = Vec2::new(0.0, 5197.0 / 23580.0);
     const ORIGINAL_TOP: Vec2 = Vec2::new(0.0, 0.8);
     const ORIGINAL_BOTTOM: Vec2 = Vec2::new(0.0, -0.2);
+    const ORIGINAL_POINTS: [Vec2; 15] = [
+        Vec2::new(0.0, 0.8),
+        Vec2::new(0.125, 0.5),
+        Vec2::new(0.0625, 0.5),
+        Vec2::new(0.2, 0.25),
+        Vec2::new(0.1, 0.25),
+        Vec2::new(0.35, 0.0),
+        Vec2::new(0.075, 0.0),
+        Vec2::new(0.075, -0.2),
+        Vec2::new(-0.075, -0.2),
+        Vec2::new(-0.075, 0.0),
+        Vec2::new(-0.35, 0.0),
+        Vec2::new(-0.1, 0.25),
+        Vec2::new(-0.2, 0.25),
+        Vec2::new(-0.0625, 0.5),
+        Vec2::new(-0.125, 0.5),
+    ];
+    const ORIGINAL_CONVEX_HULL: [Vec2; 9] = [
+        Vec2::new(0.0, 0.8),
+        Vec2::new(-0.125, 0.5),
+        Vec2::new(-0.2, 0.25),
+        Vec2::new(-0.35, 0.0),
+        Vec2::new(-0.075, -0.2),
+        Vec2::new(0.075, -0.2),
+        Vec2::new(0.35, 0.0),
+        Vec2::new(0.2, 0.25),
+        Vec2::new(0.125, 0.5),
+    ];
 
     pub fn new(center: Vec2, rotation: f64) -> Self {
         unsafe { Self::new_inner(center, rotation) }
@@ -174,6 +205,32 @@ impl Tree {
     pub fn calc_bottom(&self) -> Vec2 {
         let bottom = self.center + Self::ORIGINAL_BOTTOM.rotate(self.rotation);
         bottom
+    }
+
+    /// ツリーの全頂点の座標を計算する
+    pub fn calc_points(&self) -> [Vec2; 15] {
+        let (sin, cos) = self.rotation.sin_cos();
+
+        let points = Self::ORIGINAL_POINTS.map(|p| {
+            let x = p.x * cos - p.y * sin + self.center.x;
+            let y = p.x * sin + p.y * cos + self.center.y;
+            Vec2::new(x, y)
+        });
+
+        points
+    }
+
+    /// ツリーの全頂点の座標を計算する
+    pub fn calc_convex_hull(&self) -> [Vec2; 9] {
+        let (sin, cos) = self.rotation.sin_cos();
+
+        let points = Self::ORIGINAL_CONVEX_HULL.map(|p| {
+            let x = p.x * cos - p.y * sin + self.center.x;
+            let y = p.x * sin + p.y * cos + self.center.y;
+            Vec2::new(x, y)
+        });
+
+        points
     }
 
     pub fn calc_centroid(&self) -> Vec2 {
@@ -440,6 +497,44 @@ impl TreeSet {
         result
     }
 
+    #[allow(dead_code)]
+    pub fn count_collisions(&self, new_tree: &Tree, skip_index: Option<usize>) -> u32 {
+        const M: usize = AVX2_F64_W;
+        let skip_index = skip_index.unwrap_or(usize::MAX);
+        let n_chunks = self.min_x.len();
+        let mut result = 0;
+
+        for chunk_index in 0..n_chunks {
+            let min_x_chunk = &self.min_x[chunk_index];
+            let max_x_chunk = &self.max_x[chunk_index];
+            let min_y_chunk = &self.min_y[chunk_index];
+            let max_y_chunk = &self.max_y[chunk_index];
+
+            let collision_mask =
+                new_tree.maybe_collides(min_x_chunk, max_x_chunk, min_y_chunk, max_y_chunk);
+
+            if collision_mask == 0 {
+                continue;
+            }
+
+            for j in 0..M {
+                let tree_index = chunk_index * M + j;
+
+                if ((collision_mask >> j) & 1 == 0) || tree_index == skip_index {
+                    continue;
+                }
+
+                let other_tree = &self.trees[tree_index];
+
+                if new_tree.collides(other_tree) {
+                    result += 1;
+                }
+            }
+        }
+
+        result
+    }
+
     pub fn calc_edge_len(&self) -> f64 {
         unsafe { self.calc_edge_len_inner() }
     }
@@ -489,6 +584,31 @@ impl TreeSet {
 
     pub fn iter(&self) -> std::slice::Iter<'_, Tree> {
         self.trees.iter()
+    }
+
+    /// 衝突しない木の組み合わせを1つ探す
+    pub fn calc_placement_combination(&self, needed_count: usize) -> Result<Vec<Tree>> {
+        let collision_pairs = self.enumerate_collision_pairs();
+
+        if needed_count <= 4 {
+            combination::solve_k_clique(&self.trees, collision_pairs, needed_count)
+                .ok_or_else(|| anyhow::anyhow!("Failed to solve k-clique"))
+        } else {
+            combination::solve_mis_by_or_tools(&self.trees, collision_pairs, needed_count)
+        }
+    }
+
+    pub fn enumerate_collision_pairs(&self) -> Vec<[usize; 2]> {
+        let mut pairs = vec![];
+
+        for i in 0..self.len() {
+            let tree = &self[i];
+
+            let indices = self.enumerate_collision_indices(tree, Some(i));
+            pairs.extend(indices.into_iter().filter(|&j| j > i).map(|j| [i, j]));
+        }
+
+        pairs
     }
 }
 
