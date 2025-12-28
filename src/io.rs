@@ -200,8 +200,12 @@ impl SolutionUpdater {
                             }
                         } else {
                             println!(
-                                "[{}] id: {:0>3} | {:.5} -> {:.5}",
-                                datetime, cand.id, *best_score, score
+                                "{}",
+                                format!(
+                                    "[{}] id: {:0>3} | {:.5} -> {:.5}",
+                                    datetime, cand.id, *best_score, score
+                                )
+                                .bright_black()
                             );
                         }
                     }
