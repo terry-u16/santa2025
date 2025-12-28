@@ -1,3 +1,4 @@
+use anyhow::ensure;
 use itertools::Itertools as _;
 use ordered_float::OrderedFloat;
 use rand::SeedableRng as _;
@@ -15,7 +16,7 @@ pub(super) fn run_beam(
     beam_width: usize,
     beam_neigh_count: usize,
     rng: &mut impl rand::Rng,
-) -> Vec<Vec<Tree>> {
+) -> anyhow::Result<Vec<Vec<Tree>>> {
     let mut beam = vec![vec![BeamNode::new(vec![], tessellation.lx(), rng)]];
     let mut turn = 0;
 
@@ -47,9 +48,8 @@ pub(super) fn run_beam(
         for node in next_nodes {
             let next_n = tessellation.all_trees().len() + node.placed_trees.len();
 
-            if next_n > 200 {
-                continue;
-            }
+            // Nが200を超えるほどのスペースがある場合、効率が悪いので打ち切る
+            ensure!(next_n <= 200, "Number of trees exceeded 200: {}", next_n);
 
             while beam.len() <= node.placed_trees.len() {
                 beam.push(vec![]);
@@ -61,7 +61,8 @@ pub(super) fn run_beam(
         turn += 1;
     }
 
-    beam.last()
+    let trees = beam
+        .last()
         .unwrap()
         .iter()
         .map(|node| {
@@ -69,7 +70,9 @@ pub(super) fn run_beam(
             trees.extend_from_slice(&node.placed_trees);
             trees
         })
-        .collect()
+        .collect();
+
+    Ok(trees)
 }
 
 #[derive(Clone)]

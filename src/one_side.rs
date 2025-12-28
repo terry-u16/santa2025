@@ -103,7 +103,7 @@ pub fn generate_init_by_beam(
     );
     println!("Running beam search to generate candidate solutions...");
 
-    let mut trees = beam::run_beam(&tessellation, BEAM_WIDTH, BEAM_NEIGH_COUNT, rng);
+    let mut trees = beam::run_beam(&tessellation, BEAM_WIDTH, BEAM_NEIGH_COUNT, rng)?;
 
     let tree_count = trees[0].len();
     println!(
