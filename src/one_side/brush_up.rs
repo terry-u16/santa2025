@@ -10,15 +10,11 @@ use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use std::time::Duration;
 
 pub(super) fn brush_up_trees(
-    mut trees: Vec<Vec<crate::tree::Tree>>,
+    trees: Vec<Vec<crate::tree::Tree>>,
     tree_count: usize,
     high_temp: f64,
     low_temp: f64,
 ) -> Vec<Vec<Tree>> {
-    // CPUコア数に合わせて並列化
-    let threads = std::thread::available_parallelism().map_or(8, |n| n.get());
-    trees.truncate(threads);
-
     let duration = Duration::from_millis(tree_count as u64 * 100);
     let mut trees = trees
         .into_par_iter()

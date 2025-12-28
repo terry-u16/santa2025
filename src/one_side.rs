@@ -35,6 +35,7 @@ pub fn run(
         let n = trees[0].len();
         println!("Initial solution score: {:.6}", score);
         println!("Best known score for {} trees: {:.6}", n, best_score);
+
         if score > best_score * threshold {
             let message = format!(
                 "Initial solution is not good enough ({:.6} > {:.6} (= {:.6} x {})). Retrying...",
@@ -84,21 +85,21 @@ pub fn generate_init_by_beam(
 ) -> anyhow::Result<Vec<Vec<Tree>>> {
     const BEAM_NEIGH_COUNT: usize = 20;
     const BEAM_WIDTH: usize = 1000;
-    const MAX_BRUSH_UP_COUNT: usize = 64;
+    const MAX_BRUSH_UP_COUNT: usize = 128;
     let tessellation = tessellation::Tessellation::generate(rng);
 
     println!(
-        "┗Generated tessellation patterns. (N = {}, Nx = {}, Ny = {}, type = {})",
+        "┗Generated tessellation patterns. (N = {}, Nx = {}, Ny = {}, {}, area = {:.3} x {:.3})",
         tessellation.all_trees().len(),
         tessellation.nx(),
         tessellation.ny(),
         tessellation.tessellation_type(),
+        tessellation.lx(),
+        tessellation.ly()
     );
     println!("Running beam search to generate candidate solutions...");
 
     let mut trees = beam::run_beam(&tessellation, BEAM_WIDTH, BEAM_NEIGH_COUNT, rng);
-    trees.shuffle(rng);
-    trees.truncate(MAX_BRUSH_UP_COUNT);
 
     let tree_count = trees[0].len();
     println!(
@@ -108,6 +109,8 @@ pub fn generate_init_by_beam(
     println!("┗Each solution has {} trees.", tree_count);
 
     println!("Running brush-up annealing...");
+    trees.shuffle(rng);
+    trees.truncate(MAX_BRUSH_UP_COUNT);
     let trees = brush_up_trees(trees, tree_count, high_temp, low_temp);
     println!("┗Completed brush-up annealing for candidate solutions.");
 

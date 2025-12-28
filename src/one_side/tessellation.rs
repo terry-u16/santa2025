@@ -1,6 +1,5 @@
 use crate::{
     common::geo2d::Vec2,
-    io,
     tile_pattern::{self, Pos, Tile, TileConfig},
     tree::Tree,
 };
@@ -24,9 +23,9 @@ impl Tessellation {
     const MAX_NX: usize = 14;
     const MIN_NY: usize = 3;
     const MAX_NY: usize = 8;
-    const MIN_WIDTH_MERGIN: f64 = 0.02; // ビムサするレーン幅に追加する最小の余裕
+    const MIN_WIDTH_MERGIN: f64 = 0.0; // ビムサするレーン幅に追加する最小の余裕
     const MAX_WIDTH_MERGIN: f64 = 0.2; // ビムサするレーン幅に追加する最大の余裕
-    const MIN_WIDTH: f64 = 0.8; // ビムサする最小レーン幅
+    const MIN_WIDTH: f64 = 0.5; // ビムサする最小レーン幅
     const MAX_WIDTH: f64 = 1.5; // ビムサする最大レーン幅
 
     pub fn generate(rng: &mut impl Rng) -> Self {
