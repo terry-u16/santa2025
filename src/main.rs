@@ -121,7 +121,7 @@ enum Commands {
         #[arg(
             short = 't',
             long = "threshold",
-            default_value_t = 1.015,
+            default_value_t = 1.01,
             help = "初期解作成後にベスト解の何倍までならビームサーチに移行するか"
         )]
         threshold: f64,
