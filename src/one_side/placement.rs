@@ -3,8 +3,8 @@ use crate::{
         annealing::{self, SimdSelector, SingleScore},
         geo2d::Vec2,
     },
-    init_beam::{common::ConvexHullY, tessellation::Tessellation},
     neighbors,
+    one_side::{common::ConvexHullY, tessellation::Tessellation},
     tree::{Tree, TreeSet},
 };
 use anyhow::ensure;

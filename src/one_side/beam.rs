@@ -6,7 +6,7 @@ use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 
 use crate::{
     common::geo2d::Vec2,
-    init_beam::{common::ConvexHullY, placement, tessellation::Tessellation},
+    one_side::{common::ConvexHullY, placement, tessellation::Tessellation},
     tree::Tree,
 };
 

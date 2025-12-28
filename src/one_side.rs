@@ -4,7 +4,7 @@ mod common;
 mod placement;
 mod tessellation;
 
-use crate::init_beam::brush_up::brush_up_trees;
+use crate::one_side::brush_up::brush_up_trees;
 use rand::{SeedableRng as _, seq::SliceRandom};
 use rand_pcg::Pcg64Dxsm;
 
