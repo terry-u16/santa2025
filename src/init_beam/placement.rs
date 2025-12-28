@@ -3,7 +3,7 @@ use crate::{
         annealing::{self, SimdSelector, SingleScore},
         geo2d::Vec2,
     },
-    init_beam::ConvexHullY,
+    init_beam::common::ConvexHullY,
     neighbors,
     tree::{Tree, TreeSet},
 };
