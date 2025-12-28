@@ -4,7 +4,9 @@ mod common;
 mod placement;
 mod tessellation;
 
-use crate::{annealer, io, one_side::brush_up::brush_up_trees, tree::Tree};
+use crate::{
+    annealer, common::util::ChangeMinMax, io, one_side::brush_up::brush_up_trees, tree::Tree,
+};
 use owo_colors::OwoColorize;
 use rand::{Rng, SeedableRng as _, seq::SliceRandom};
 use rand_pcg::Pcg64Dxsm;
@@ -18,7 +20,7 @@ pub fn run(
     threshold: f64,
     path: &str,
 ) -> anyhow::Result<()> {
-    let best_scores = io::load(path)?
+    let mut best_scores = io::load(path)?
         .iter()
         .map(|trees| annealer::calc_actual_score(trees))
         .collect::<Vec<_>>();
@@ -30,9 +32,9 @@ pub fn run(
         println!("Generating initial solutions by beam search...");
         let mut trees = generate_init_by_beam(high_temp, low_temp, &mut rng)?;
 
-        let score = annealer::calc_actual_score(&trees[0]);
-        let best_score = best_scores[trees[0].len() - 1];
         let n = trees[0].len();
+        let score = annealer::calc_actual_score(&trees[0]);
+        let best_score = best_scores[n - 1];
         println!("Initial solution score: {:.6}", score);
         println!("Best known score for {} trees: {:.6}", n, best_score);
 
@@ -72,6 +74,8 @@ pub fn run(
             beam_depth,
             neigh_count,
         );
+        let score = annealer::calc_actual_score(&trees);
+        best_scores[n - 1].change_min(score);
 
         let cand = io::Candidate::new(n, trees);
         sender.send(io::Message::Update(cand)).unwrap();
