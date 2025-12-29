@@ -7,6 +7,7 @@ mod io;
 mod iterative_annealing;
 mod one_side;
 mod rule_based_init_solution;
+mod symmetric_annealing;
 mod tile_pattern;
 mod tree;
 
@@ -23,6 +24,13 @@ fn main() -> anyhow::Result<()> {
             low_temp,
             path,
         } => iterative_annealing::run(high_temp, low_temp, &path),
+        Commands::Symmetric {
+            high_temp,
+            low_temp,
+            low_n,
+            high_n,
+            path,
+        } => symmetric_annealing::run(low_n, high_n, high_temp, low_temp, &path),
         Commands::Rule {
             high_temp,
             low_temp,
@@ -80,6 +88,19 @@ enum Commands {
         high_temp: f64,
         #[arg(short, long, default_value_t = 1e-6)]
         low_temp: f64,
+        #[arg(short, long, default_value = SUBMISSION_PATH)]
+        path: String,
+    },
+    Symmetric {
+        // 高温で焼く
+        #[arg(short, long, default_value_t = 1e-1)]
+        high_temp: f64,
+        #[arg(short, long, default_value_t = 1e-6)]
+        low_temp: f64,
+        #[arg(short, long, default_value_t = 10)]
+        low_n: usize,
+        #[arg(short, long, default_value_t = 42)]
+        high_n: usize,
         #[arg(short, long, default_value = SUBMISSION_PATH)]
         path: String,
     },
