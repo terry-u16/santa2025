@@ -9,6 +9,7 @@ use rand::{Rng, rng};
 use rayon::iter::{IntoParallelIterator, ParallelIterator as _};
 use std::time::Duration;
 
+#[allow(dead_code)]
 pub fn run(
     min_n: usize,
     max_n: usize,

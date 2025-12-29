@@ -29,15 +29,15 @@ fn main() -> anyhow::Result<()> {
         Commands::Symmetric {
             high_temp,
             low_temp,
-            low_n,
-            high_n,
+            from,
+            to,
             beam_width,
             beam_depth,
             neigh_count,
             path,
         } => symmetric_beam_loose_and_tighten::run(
-            low_n,
-            high_n,
+            from,
+            to,
             high_temp,
             low_temp,
             beam_width,
@@ -111,10 +111,10 @@ enum Commands {
         high_temp: f64,
         #[arg(short, long, default_value_t = 1e-6)]
         low_temp: f64,
-        #[arg(short, long, default_value_t = 10)]
-        low_n: usize,
-        #[arg(short, long, default_value_t = 42)]
-        high_n: usize,
+        #[arg(short, long, default_value_t = 10, help = "最小の木の数")]
+        from: usize,
+        #[arg(short, long, default_value_t = 42, help = "最大の木の数")]
+        to: usize,
         #[arg(short = 'w', long = "width", default_value_t = 3)]
         beam_width: usize,
         #[arg(short = 'd', long = "depth", default_value_t = 10)]

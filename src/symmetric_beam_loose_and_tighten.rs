@@ -48,7 +48,7 @@ pub fn run(
             // 出力が被ることがあるので避けるためのワークアラウンド
             std::thread::sleep(Duration::from_millis(100));
 
-            let trees = generate_initial_solution(n, beam_width);
+            let trees = generate_initial_solution(n, beam_width * neigh_count);
             let trees = run_beam(
                 trees,
                 high_temp,
@@ -66,12 +66,12 @@ pub fn run(
     }
 }
 
-fn generate_initial_solution(n: usize, beam_width: usize) -> Vec<Vec<Tree>> {
+fn generate_initial_solution(n: usize, count: usize) -> Vec<Vec<Tree>> {
     // 高温で焼く
     let env = symmetric_annealer::single::Env::new(n, 1e-1, 1e-6);
 
     let trees =
-        (0..beam_width)
+        (0..count)
             .collect_vec()
             .into_par_iter()
             .map(|_| {

@@ -7,7 +7,7 @@ use crate::{
         annealing::{self, SimdSelector},
         geo2d::Vec2,
     },
-    io, symmetric_annealer,
+    symmetric_annealer,
     tree::Tree,
 };
 use anyhow::{Result, ensure};
