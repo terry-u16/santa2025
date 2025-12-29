@@ -1,5 +1,5 @@
 use crate::{
-    annealer::{self, loose_and_tighten},
+    normal_annealer::{self, loose_and_tighten},
     tree::Tree,
 };
 use itertools::Itertools as _;
@@ -100,7 +100,7 @@ struct BeamNode {
 
 impl BeamNode {
     fn new(trees: Vec<Tree>, mut score_history: Vec<f64>) -> Self {
-        let score = annealer::single::calc_actual_score(&trees);
+        let score = normal_annealer::single::calc_actual_score(&trees);
         score_history.push(score);
 
         let min_x = trees

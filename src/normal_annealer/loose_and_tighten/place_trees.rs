@@ -1,8 +1,8 @@
 mod mcmc;
 
 use crate::{
-    annealer::loose_and_tighten::Square,
     common::geo2d::Vec2,
+    normal_annealer::loose_and_tighten::Square,
     tree::{Tree, TreeSet},
 };
 use anyhow::Result;

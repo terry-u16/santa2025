@@ -1,7 +1,7 @@
-use crate::annealer::symmetric;
 use crate::common::annealing;
 use crate::common::annealing::SimdSelector;
 use crate::io::{self, Candidate, DATETIME_FORMAT};
+use crate::symmetric_annealer::single::*;
 use itertools::Itertools;
 use ordered_float::OrderedFloat;
 use rand::seq::SliceRandom as _;
@@ -34,22 +34,21 @@ pub fn run(
                 .map(|n| n.get())
                 .unwrap_or(4);
 
-            let env = symmetric::Env::new(id, high_temp, low_temp);
+            let env = Env::new(id, high_temp, low_temp);
 
             let results = (0..num_threads)
                 .collect_vec()
                 .into_par_iter()
                 .map(|_| {
-                    let state = symmetric::State::generate(&env, &mut rng());
-                    let (state, stats) =
-                        annealing::run_annealing::<symmetric::Neighbors, SimdSelector, 128>(
-                            &env,
-                            state,
-                            env.start_temp,
-                            env.end_temp,
-                            Duration::from_millis(id as u64 * 1000),
-                            rng().random(),
-                        );
+                    let state = State::generate(&env, &mut rng());
+                    let (state, stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
+                        &env,
+                        state,
+                        env.start_temp,
+                        env.end_temp,
+                        Duration::from_millis(id as u64 * 1000),
+                        rng().random(),
+                    );
 
                     (state.trees().clone(), stats.best_score())
                 })

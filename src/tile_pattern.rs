@@ -3,11 +3,11 @@ use itertools::Itertools as _;
 use ordered_float::OrderedFloat;
 
 use crate::{
-    annealer,
     common::{
         geo2d::Vec2,
         util::{binary_search_f64, ternary_search_f64},
     },
+    normal_annealer,
     tree::Tree,
 };
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
@@ -21,13 +21,13 @@ pub fn generate_candidates(id: usize) -> Vec<Vec<Tree>> {
     for side in [true, false] {
         for col_len in 1..=id {
             let trees = gen_tree_rowwise(id, col_len, side);
-            let score = annealer::single::calc_actual_score(&trees);
+            let score = normal_annealer::single::calc_actual_score(&trees);
             candidates.push((trees, score));
         }
 
         for row_len in 1..=id {
             let trees = gen_tree_colwise(id, row_len, side);
-            let score = annealer::single::calc_actual_score(&trees);
+            let score = normal_annealer::single::calc_actual_score(&trees);
             candidates.push((trees, score));
         }
     }

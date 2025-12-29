@@ -1,8 +1,8 @@
 mod target_point;
 
 use crate::{
-    annealer::loose_and_tighten::Square,
     common::{geo2d::Vec2, util::ChangeMinMax as _},
+    normal_annealer::loose_and_tighten::Square,
     tree::Tree,
 };
 use itertools::Itertools;

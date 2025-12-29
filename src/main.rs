@@ -1,12 +1,13 @@
-mod annealer;
 pub mod beam;
 mod beam_loose_and_tighten;
 mod common;
 mod debug;
 mod io;
 mod iterative_annealing;
+mod normal_annealer;
 mod one_side;
 mod rule_based_init_solution;
+pub mod symmetric_annealer;
 mod symmetric_annealing;
 mod tile_pattern;
 mod tree;

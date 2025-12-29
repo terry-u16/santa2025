@@ -1,11 +1,11 @@
 use crate::{
-    annealer::loose_and_tighten::Square,
     common::{
         annealing::{self, SimdSelector, SingleScore},
         geo2d::Vec2,
         random::RandExtension as _,
     },
     neighbors,
+    normal_annealer::loose_and_tighten::Square,
     tree::{Tree, TreeSet},
 };
 use rand::Rng;

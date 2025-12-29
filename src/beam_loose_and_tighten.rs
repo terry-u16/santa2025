@@ -1,10 +1,10 @@
 use std::time::Duration;
 
 use crate::{
-    annealer::single::{Env, Neighbors, State},
     beam,
     common::annealing::{self, SimdSelector},
     io::{self, DATETIME_FORMAT},
+    normal_annealer::single::{Env, Neighbors, State},
     tile_pattern,
     tree::Tree,
 };

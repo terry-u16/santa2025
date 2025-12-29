@@ -4,6 +4,6 @@ pub mod annealing;
 pub mod geo2d;
 #[allow(dead_code)]
 pub mod random;
+pub mod simd;
 #[allow(dead_code)]
 pub mod util;
-pub mod simd;

@@ -2,7 +2,7 @@ use itertools::Itertools;
 use rand::Rng;
 use rand_distr::Distribution as _;
 
-use crate::{annealer::loose_and_tighten::Square, common::geo2d::Vec2, tree::Tree};
+use crate::{common::geo2d::Vec2, normal_annealer::loose_and_tighten::Square, tree::Tree};
 
 const GAUSS_KERNEL_SIGMA: f64 = 0.5;
 

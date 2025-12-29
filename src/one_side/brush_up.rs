@@ -1,9 +1,9 @@
 use crate::{
-    annealer::{
+    common::annealing::{self, SimdSelector},
+    normal_annealer::{
         self,
         single::{Env, Neighbors, State},
     },
-    common::annealing::{self, SimdSelector},
     tree::Tree,
 };
 use ordered_float::OrderedFloat;
@@ -24,7 +24,7 @@ pub(super) fn brush_up_trees(
         .map(|trees| brush_up_single(trees, duration, high_temp, low_temp))
         .collect::<Vec<_>>();
     trees.sort_unstable_by_key(|trees| {
-        let score = annealer::single::calc_actual_score(trees);
+        let score = normal_annealer::single::calc_actual_score(trees);
         OrderedFloat(score)
     });
 
