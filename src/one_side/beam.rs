@@ -91,7 +91,7 @@ impl BeamNode {
         let area = convex_hull.calc_area();
 
         const TREE_AREA: f64 = 0.245625;
-        let score = area + rng.random_range(0.0..TREE_AREA);
+        let score = area + rng.random_range(0.0..TREE_AREA * 2.0);
 
         Self {
             placed_trees,
