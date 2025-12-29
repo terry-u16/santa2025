@@ -1,5 +1,3 @@
-pub mod loose_and_tighten;
-
 use crate::common::random::RandExtension;
 use crate::neighbors;
 use crate::tree::TreeSet;

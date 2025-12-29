@@ -5,7 +5,7 @@ mod placement;
 mod tessellation;
 
 use crate::{
-    annealer, common::util::ChangeMinMax, io, one_side::brush_up::brush_up_trees, tree::Tree,
+    common::util::ChangeMinMax, io, normal_annealer, one_side::brush_up::brush_up_trees, tree::Tree,
 };
 use itertools::Itertools;
 use owo_colors::OwoColorize;
@@ -23,7 +23,7 @@ pub fn run(
 ) -> anyhow::Result<()> {
     let mut best_scores = io::load(path)?
         .iter()
-        .map(|trees| annealer::calc_actual_score(trees))
+        .map(|trees| normal_annealer::single::calc_actual_score(trees))
         .collect::<Vec<_>>();
     let updater = io::SolutionUpdater::new(path)?;
     let sender = updater.sender();
@@ -40,14 +40,14 @@ pub fn run(
         };
 
         let n = trees[0].len();
-        let score = annealer::calc_actual_score(&trees[0]);
+        let score = normal_annealer::single::calc_actual_score(&trees[0]);
         let best_score = best_scores[n - 1];
         println!("Initial solution score: {:.6}", score);
         println!("Best known score for {} trees: {:.6}", n, best_score);
 
         let mut init_trees = trees
             .into_iter()
-            .filter(|ts| annealer::calc_actual_score(ts) <= best_score * threshold)
+            .filter(|ts| normal_annealer::single::calc_actual_score(ts) <= best_score * threshold)
             .collect_vec();
 
         if init_trees.is_empty() {
@@ -86,7 +86,7 @@ pub fn run(
             beam_depth,
             neigh_count,
         );
-        let score = annealer::calc_actual_score(&trees);
+        let score = normal_annealer::single::calc_actual_score(&trees);
         best_scores[n - 1].change_min(score);
 
         let cand = io::Candidate::new(n, trees);

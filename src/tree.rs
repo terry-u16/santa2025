@@ -1,4 +1,4 @@
-mod combination;
+pub mod combination;
 
 use crate::common::{
     geo2d::{Vec2, intersects4},

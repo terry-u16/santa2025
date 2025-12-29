@@ -1,33 +1,40 @@
 use crate::{
-    annealer,
+    common::annealing,
     io::{self, SUBMISSION_PATH},
+    symmetric_annealer,
 };
-use rand::SeedableRng;
+use rand::{Rng as _, SeedableRng};
 use rand_pcg::Pcg64Mcg;
 
 pub fn run_debug() -> anyhow::Result<()> {
-    let id = 125;
+    let id = 14;
     let trees = io::load(SUBMISSION_PATH)?;
-    let mut iter = 0;
 
     let mut rng = Pcg64Mcg::from_os_rng();
-    let new_trees = loop {
-        iter += 1;
 
-        eprintln!("[Iteration {}]", iter);
-        let new_trees = match annealer::loose_and_tighten::run(&trees[id - 1], 1e-3, 1e-6, &mut rng)
-        {
-            Ok(ts) => ts,
-            Err(e) => {
-                eprintln!("Failed to run loose_and_tighten: {}", e);
-                continue;
-            }
-        };
+    // 初期解作成
+    let env = symmetric_annealer::single::Env::new(trees[id - 1].len(), 1e-1, 1e-6);
+    let state = symmetric_annealer::single::State::generate(&env, &mut rng);
+    let (state, stats) = annealing::run_annealing::<
+        symmetric_annealer::single::Neighbors,
+        annealing::SimdSelector,
+        128,
+    >(
+        &env,
+        state,
+        env.start_temp,
+        env.end_temp,
+        std::time::Duration::from_millis(id as u64 * 100),
+        rng.random(),
+    );
 
-        break new_trees;
-    };
+    println!("{}", stats);
+    let trees = state.trees().clone();
+    io::vis(&trees)?;
 
-    io::vis(&new_trees)?;
+    // loose_and_tighten
+    let trees = symmetric_annealer::loose_and_tighten::run(&trees, 1e-3, 1e-6, &mut rng)?;
+    io::vis(&trees)?;
 
     Ok(())
 }

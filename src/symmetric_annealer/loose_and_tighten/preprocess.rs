@@ -1,8 +1,8 @@
 mod target_point;
 
 use crate::{
-    annealer::loose_and_tighten::Square,
     common::{geo2d::Vec2, util::ChangeMinMax as _},
+    symmetric_annealer::loose_and_tighten::Square,
     tree::Tree,
 };
 use itertools::Itertools;
@@ -33,15 +33,15 @@ pub(super) fn gen_square(trees: &[Tree]) -> Square {
 pub(super) fn scale_square(n: usize, square: &Square, rng: &mut impl Rng) -> Square {
     // TODO: パラメータ調整
     let scale = if n <= 15 {
-        rng.random_range(1.05f64..1.1)
+        rng.random_range(1.075f64..1.15)
     } else if n <= 30 {
-        rng.random_range(1.03f64..1.06)
+        rng.random_range(1.05f64..1.1)
     } else if n <= 60 {
-        rng.random_range(1.02f64..1.04)
+        rng.random_range(1.03f64..1.06)
     } else if n <= 150 {
-        rng.random_range(1.015f64..1.03)
+        rng.random_range(1.02f64..1.04)
     } else {
-        rng.random_range(1.01f64..1.025)
+        rng.random_range(1.015f64..1.04)
     };
 
     square.scale(scale)
@@ -52,14 +52,19 @@ pub(super) fn choose_trees_to_remove(
     target_point: &Vec2,
     remove_count: usize,
 ) -> Vec<usize> {
-    let dists_sq = trees
+    let mut indices = (0..trees.len() / 2).collect_vec();
+    let dists_sq = indices
         .iter()
-        .map(|t| {
-            let centroid = t.center() + Tree::CENTROID.rotate(t.rotation());
-            centroid.dist_sq(target_point)
+        .map(|i| {
+            let tree0 = &trees[2 * i];
+            let tree1 = &trees[2 * i + 1];
+            let centroid0 = tree0.center() + Tree::CENTROID.rotate(tree0.rotation());
+            let centroid1 = tree1.center() + Tree::CENTROID.rotate(tree1.rotation());
+            centroid0
+                .dist_sq(target_point)
+                .min(centroid1.dist_sq(target_point))
         })
         .collect_vec();
-    let mut indices = (0..trees.len()).collect_vec();
     indices.select_nth_unstable_by_key(remove_count, |&d| OrderedFloat(dists_sq[d]));
 
     let mut result = indices[..remove_count].to_vec();

@@ -1,6 +1,6 @@
-use crate::annealer::{Env, Neighbors, State};
 use crate::common::annealing::SimdSelector;
 use crate::io::{Candidate, DATETIME_FORMAT};
+use crate::normal_annealer::single::{Env, Neighbors, State};
 use crate::{common::annealing, tree::Tree};
 use crate::{io, tile_pattern};
 use itertools::Itertools as _;
