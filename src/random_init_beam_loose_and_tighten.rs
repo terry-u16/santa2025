@@ -1,11 +1,10 @@
 use std::time::Duration;
 
-use crate::symmetric_annealer::loose_and_tighten;
+use crate::normal_annealer;
 use crate::{
     common::annealing::{self},
     io::{self, DATETIME_FORMAT},
     symmetric_annealer,
-    symmetric_annealer::single::*,
     tree::Tree,
 };
 use anyhow::Result;
@@ -41,21 +40,30 @@ pub fn run(
         let updater = io::SolutionUpdater::new(path)?;
         let sender = updater.sender();
 
-        let mut cases = (min_n..=max_n).filter(|n| n % 2 == 0).collect_vec();
+        let mut cases = (min_n..=max_n).collect_vec();
         cases.shuffle(&mut rng);
 
         for n in cases {
             // 出力が被ることがあるので避けるためのワークアラウンド
             std::thread::sleep(Duration::from_millis(100));
 
-            let trees = generate_initial_solution(n, beam_width * neigh_count);
+            let annealer: Box<dyn Annealer> = if n % 2 != 0 || rng.random_bool(0.2) {
+                let message = format!("[Start asymmetric annealer for n = {}]", n);
+                println!("{}", message.magenta());
+                Box::new(AsymmetricAnnealer::new(high_temp, low_temp, n))
+            } else {
+                let message = format!("[Start symmetric annealer for n = {}]", n);
+                println!("{}", message.cyan());
+                Box::new(SymmetricAnnealer::new(high_temp, low_temp, n))
+            };
+
+            let trees = generate_initial_solution(beam_width * neigh_count, annealer.as_ref());
             let trees = run_beam(
                 trees,
-                high_temp,
-                low_temp,
                 beam_width,
                 beam_depth,
                 neigh_count,
+                annealer.as_ref(),
             );
 
             //io::vis(&trees)?;
@@ -66,45 +74,23 @@ pub fn run(
     }
 }
 
-fn generate_initial_solution(n: usize, count: usize) -> Vec<Vec<Tree>> {
-    // 高温で焼く
-    let env = symmetric_annealer::single::Env::new(n, 1e-1, 1e-6);
-
-    let trees =
-        (0..count)
-            .collect_vec()
-            .into_par_iter()
-            .map(|_| {
-                let mut rng = Pcg64Dxsm::from_os_rng();
-                let state = State::generate(&env, &mut rng);
-                let (state, _stats) =
-                    annealing::run_annealing::<Neighbors, annealing::SimdSelector, 128>(
-                        &env,
-                        state,
-                        env.start_temp,
-                        env.end_temp,
-                        Duration::from_millis(n as u64 * 100),
-                        rng.random(),
-                    );
-
-                state.trees().clone()
-            })
-            .collect::<Vec<_>>();
+fn generate_initial_solution(count: usize, annealer: &dyn Annealer) -> Vec<Vec<Tree>> {
+    let trees = (0..count)
+        .collect_vec()
+        .into_par_iter()
+        .map(|_| annealer.run_single())
+        .collect::<Vec<_>>();
 
     trees
 }
 
-pub fn run_beam(
+fn run_beam(
     trees: Vec<Vec<Tree>>,
-    high_temp: f64,
-    low_temp: f64,
     beam_width: usize,
     beam_depth: usize,
     neigh_count: usize,
+    annealer: &dyn Annealer,
 ) -> Vec<Tree> {
-    let n = trees[0].len();
-    eprintln!("[Solving for n = {}]", n);
-
     let mut beam = trees
         .into_iter()
         .map(|trees| BeamNode::new(trees, vec![]))
@@ -125,9 +111,8 @@ pub fn run_beam(
             .collect_vec()
             .into_par_iter()
             .map(|node| {
-                let mut rng = Pcg64Dxsm::from_os_rng();
-                loose_and_tighten::run(&node.trees, high_temp, low_temp, &mut rng)
-                    .ok()
+                annealer
+                    .run_loose_and_tighten(&node.trees)
                     .map(|trees| BeamNode::new(trees, node.score_history.clone()))
             })
             .flatten()
@@ -171,6 +156,105 @@ fn show_scores(turn: usize, beam: &Vec<BeamNode>) {
         .map(|node| format!("{}", (node.score * 1e6).round() as i64))
         .join(", ");
     eprintln!("turn {}: {}", turn, output);
+}
+
+trait Annealer: Send + Sync {
+    fn run_single(&self) -> Vec<Tree>;
+    fn run_loose_and_tighten(&self, trees: &[Tree]) -> Option<Vec<Tree>>;
+}
+
+struct AsymmetricAnnealer {
+    start_temp: f64,
+    end_temp: f64,
+    n: usize,
+}
+
+impl AsymmetricAnnealer {
+    fn new(start_temp: f64, end_temp: f64, n: usize) -> Self {
+        Self {
+            start_temp,
+            end_temp,
+            n,
+        }
+    }
+}
+
+impl Annealer for AsymmetricAnnealer {
+    fn run_single(&self) -> Vec<Tree> {
+        // 高温で焼く
+        const START_TEMP: f64 = 1e-1;
+        let env = normal_annealer::single::Env::new(self.n, START_TEMP, self.end_temp);
+
+        let mut rng = Pcg64Dxsm::from_os_rng();
+        let state = normal_annealer::single::State::generate(&env, &mut rng);
+        let (state, _stats) = annealing::run_annealing::<
+            normal_annealer::single::Neighbors,
+            annealing::SimdSelector,
+            128,
+        >(
+            &env,
+            state,
+            env.start_temp,
+            env.end_temp,
+            Duration::from_millis(self.n as u64 * 100),
+            rng.random(),
+        );
+
+        state.trees().clone()
+    }
+
+    fn run_loose_and_tighten(&self, trees: &[Tree]) -> Option<Vec<Tree>> {
+        let mut rng = Pcg64Dxsm::from_os_rng();
+        normal_annealer::loose_and_tighten::run(trees, self.start_temp, self.end_temp, &mut rng)
+            .ok()
+    }
+}
+
+struct SymmetricAnnealer {
+    start_temp: f64,
+    end_temp: f64,
+    n: usize,
+}
+
+impl SymmetricAnnealer {
+    fn new(start_temp: f64, end_temp: f64, n: usize) -> Self {
+        Self {
+            start_temp,
+            end_temp,
+            n,
+        }
+    }
+}
+
+impl Annealer for SymmetricAnnealer {
+    fn run_single(&self) -> Vec<Tree> {
+        // 高温で焼く
+        const START_TEMP: f64 = 1e-1;
+        let env = symmetric_annealer::single::Env::new(self.n, START_TEMP, self.end_temp);
+
+        let mut rng = Pcg64Dxsm::from_os_rng();
+        let state = symmetric_annealer::single::State::generate(&env, &mut rng);
+        let (state, _stats) = annealing::run_annealing::<
+            symmetric_annealer::single::Neighbors,
+            annealing::SimdSelector,
+            128,
+        >(
+            &env,
+            state,
+            env.start_temp,
+            env.end_temp,
+            Duration::from_millis(self.n as u64 * 100),
+            rng.random(),
+        );
+
+        state.trees().clone()
+    }
+
+    fn run_loose_and_tighten(&self, trees: &[Tree]) -> Option<Vec<Tree>> {
+        let mut rng = Pcg64Dxsm::from_os_rng();
+        symmetric_annealer::loose_and_tighten::run(trees, self.start_temp, self.end_temp, &mut rng)
+            .ok()
+    }
 }
 
 #[derive(Debug, Clone)]

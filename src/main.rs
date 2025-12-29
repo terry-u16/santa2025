@@ -6,10 +6,10 @@ mod io;
 mod iterative_annealing;
 mod normal_annealer;
 mod one_side;
+mod random_init_beam_loose_and_tighten;
 mod rule_based_init_solution;
 pub mod symmetric_annealer;
 mod symmetric_annealing;
-mod symmetric_beam_loose_and_tighten;
 mod tile_pattern;
 mod tree;
 
@@ -26,7 +26,7 @@ fn main() -> anyhow::Result<()> {
             low_temp,
             path,
         } => iterative_annealing::run(high_temp, low_temp, &path),
-        Commands::Symmetric {
+        Commands::RandInit {
             high_temp,
             low_temp,
             from,
@@ -35,7 +35,7 @@ fn main() -> anyhow::Result<()> {
             beam_depth,
             neigh_count,
             path,
-        } => symmetric_beam_loose_and_tighten::run(
+        } => random_init_beam_loose_and_tighten::run(
             from,
             to,
             high_temp,
@@ -105,15 +105,14 @@ enum Commands {
         #[arg(short, long, default_value = SUBMISSION_PATH)]
         path: String,
     },
-    Symmetric {
-        // 高温で焼く
+    RandInit {
         #[arg(short, long, default_value_t = 1e-3)]
         high_temp: f64,
         #[arg(short, long, default_value_t = 1e-6)]
         low_temp: f64,
-        #[arg(short, long, default_value_t = 10, help = "最小の木の数")]
+        #[arg(short, long, default_value_t = 6, help = "最小の木の数")]
         from: usize,
-        #[arg(short, long, default_value_t = 42, help = "最大の木の数")]
+        #[arg(short, long, default_value_t = 50, help = "最大の木の数")]
         to: usize,
         #[arg(short = 'w', long = "width", default_value_t = 3)]
         beam_width: usize,
