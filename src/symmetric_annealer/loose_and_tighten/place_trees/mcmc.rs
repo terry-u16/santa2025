@@ -46,8 +46,17 @@ fn place_one_tree(
         let p0 = Vec2::new(x0, y0);
         let t0 = rng.random_range(0.0..2.0 * PI);
         let tree0 = Tree::new(p0, t0);
+        let tree1 = Tree::new(-p0, t0 + PI);
 
-        if !square.contains(&tree0) || trees.check_collision(&tree0, None) {
+        if !square.contains(&tree0)
+            || trees.check_collision(&tree0, None)
+            || (tree0.maybe_collides_scalar(
+                tree1.min_x(),
+                tree1.max_x(),
+                tree1.min_y(),
+                tree1.max_y(),
+            ) && tree0.collides(&tree1))
+        {
             continue;
         }
 
