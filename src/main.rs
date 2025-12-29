@@ -31,6 +31,7 @@ fn main() -> anyhow::Result<()> {
             low_temp,
             from,
             to,
+            asymmetric_prob,
             beam_width,
             beam_depth,
             neigh_count,
@@ -40,6 +41,7 @@ fn main() -> anyhow::Result<()> {
             to,
             high_temp,
             low_temp,
+            asymmetric_prob,
             beam_width,
             beam_depth,
             neigh_count,
@@ -114,6 +116,13 @@ enum Commands {
         from: usize,
         #[arg(short, long, default_value_t = 50, help = "最大の木の数")]
         to: usize,
+        #[arg(
+            short,
+            long,
+            default_value_t = 0.0,
+            help = "Nが偶数でも非対称解を使う確率"
+        )]
+        asymmetric_prob: f64,
         #[arg(short = 'w', long = "width", default_value_t = 3)]
         beam_width: usize,
         #[arg(short = 'd', long = "depth", default_value_t = 10)]

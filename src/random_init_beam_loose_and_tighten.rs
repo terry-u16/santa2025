@@ -23,6 +23,7 @@ pub fn run(
     max_n: usize,
     high_temp: f64,
     low_temp: f64,
+    asymmetric_prob: f64,
     beam_width: usize,
     beam_depth: usize,
     neigh_count: usize,
@@ -47,7 +48,7 @@ pub fn run(
             // 出力が被ることがあるので避けるためのワークアラウンド
             std::thread::sleep(Duration::from_millis(100));
 
-            let annealer: Box<dyn Annealer> = if n % 2 != 0 || rng.random_bool(0.1) {
+            let annealer: Box<dyn Annealer> = if n % 2 != 0 || rng.random_bool(asymmetric_prob) {
                 let message = format!("[Start asymmetric annealer for n = {}]", n);
                 println!("{}", message.magenta());
                 Box::new(AsymmetricAnnealer::new(high_temp, low_temp, n))
