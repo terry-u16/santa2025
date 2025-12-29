@@ -6,6 +6,7 @@ use crate::{
     common::geo2d::Vec2,
     tree::Tree,
 };
+use anyhow::ensure;
 use rand::Rng;
 use rand_distr::Distribution as _;
 use rand_distr::Normal;
@@ -74,18 +75,30 @@ impl State {
             }
         }
 
-        Self::new(env, trees)
+        Self::new(env, trees).unwrap()
     }
 
-    fn new(env: &Env, trees: Vec<Tree>) -> Self {
+    pub fn new(env: &Env, trees: Vec<Tree>) -> anyhow::Result<Self> {
+        for i in 0..env.n / 2 {
+            let tree0 = &trees[2 * i];
+            let tree1 = &trees[2 * i + 1];
+            ensure!(
+                tree0.center() == -tree1.center()
+                    && ((tree0.rotation() - tree1.rotation()).abs() - PI).abs() < 1e-9,
+                "Trees at index {} and {} are not symmetric",
+                2 * i,
+                2 * i + 1
+            );
+        }
+
         let trees = TreeSet::new(trees);
         let scale = env.start_temp;
 
-        Self {
+        Ok(Self {
             trees,
             iter: 0,
             neigh_scale: scale,
-        }
+        })
     }
 
     pub fn trees(&self) -> &Vec<Tree> {

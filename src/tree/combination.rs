@@ -6,7 +6,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-pub(super) fn solve_k_clique(
+pub fn solve_k_clique(
     trees: &[Tree],
     collision_pairs: Vec<[usize; 2]>,
     needed_count: usize,
@@ -91,7 +91,7 @@ fn build_adj_from_conflict(n: usize, conflict_edges: &[[usize; 2]]) -> Vec<Fixed
     adj
 }
 
-pub(super) fn solve_mis_by_or_tools(
+pub fn solve_mis_by_or_tools(
     trees: &[Tree],
     collision_pairs: Vec<[usize; 2]>,
     needed_count: usize,
