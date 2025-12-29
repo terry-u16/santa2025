@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use crate::{
-    annealer::{Env, Neighbors, State},
+    annealer::single::{Env, Neighbors, State},
     beam,
     common::annealing::{self, SimdSelector},
     io::{self, DATETIME_FORMAT},

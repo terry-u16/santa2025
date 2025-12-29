@@ -3,7 +3,7 @@ mod place_trees;
 mod preprocess;
 
 use crate::{
-    annealer::{self, Neighbors},
+    annealer::{self, single::Neighbors},
     common::{
         annealing::{self, SimdSelector},
         geo2d::Vec2,
@@ -36,8 +36,8 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
     let trees = place_trees::place_trees(trees.clone(), target_point, &square, remove_count, rng)?;
 
     let n = trees.len();
-    let env = annealer::Env::new(n, high_temp, low_temp);
-    let state = annealer::State::new(&env, trees);
+    let env = annealer::single::Env::new(n, high_temp, low_temp);
+    let state = annealer::single::State::new(&env, trees);
 
     let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
         &env,

@@ -1,4 +1,4 @@
-use crate::{annealer::calc_actual_score, common::geo2d::Vec2, tree::Tree};
+use crate::{annealer::single::calc_actual_score, common::geo2d::Vec2, tree::Tree};
 use anyhow::{Context, ensure};
 use itertools::Itertools;
 use owo_colors::OwoColorize;

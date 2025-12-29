@@ -21,13 +21,13 @@ pub fn generate_candidates(id: usize) -> Vec<Vec<Tree>> {
     for side in [true, false] {
         for col_len in 1..=id {
             let trees = gen_tree_rowwise(id, col_len, side);
-            let score = annealer::calc_actual_score(&trees);
+            let score = annealer::single::calc_actual_score(&trees);
             candidates.push((trees, score));
         }
 
         for row_len in 1..=id {
             let trees = gen_tree_colwise(id, row_len, side);
-            let score = annealer::calc_actual_score(&trees);
+            let score = annealer::single::calc_actual_score(&trees);
             candidates.push((trees, score));
         }
     }
