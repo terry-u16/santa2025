@@ -33,7 +33,7 @@ pub(super) fn run(
         trees_to_remove,
     );
     let state = State::new(&env, trees.to_vec());
-    let (state, stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
+    let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
         &env,
         state,
         env.start_temp,
@@ -42,7 +42,7 @@ pub(super) fn run(
         rng.random(),
     );
 
-    println!("{}", stats);
+    //println!("{}", stats);
 
     state.trees().clone()
 }

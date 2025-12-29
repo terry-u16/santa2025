@@ -47,17 +47,17 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
         rng,
     );
 
-    io::vis(&trees)?;
+    //io::vis(&trees)?;
 
     let trees = place_trees::place_trees(trees.clone(), target_point, &square, remove_count, rng)?;
 
-    io::vis(&trees)?;
+    //io::vis(&trees)?;
 
     let n = trees.len();
     let env = symmetric_annealer::single::Env::new(n, high_temp, low_temp);
     let state = symmetric_annealer::single::State::new(&env, trees).unwrap();
 
-    let (state, stats) =
+    let (state, _stats) =
         annealing::run_annealing::<symmetric_annealer::single::Neighbors, SimdSelector, 128>(
             &env,
             state,
@@ -67,7 +67,7 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
             rng.random(),
         );
 
-    println!("{}", stats);
+    //println!("{}", stats);
 
     Ok(state.trees().clone())
 }

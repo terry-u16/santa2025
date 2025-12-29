@@ -9,6 +9,7 @@ mod one_side;
 mod rule_based_init_solution;
 pub mod symmetric_annealer;
 mod symmetric_annealing;
+mod symmetric_beam_loose_and_tighten;
 mod tile_pattern;
 mod tree;
 
@@ -30,8 +31,20 @@ fn main() -> anyhow::Result<()> {
             low_temp,
             low_n,
             high_n,
+            beam_width,
+            beam_depth,
+            neigh_count,
             path,
-        } => symmetric_annealing::run(low_n, high_n, high_temp, low_temp, &path),
+        } => symmetric_beam_loose_and_tighten::run(
+            low_n,
+            high_n,
+            high_temp,
+            low_temp,
+            beam_width,
+            beam_depth,
+            neigh_count,
+            &path,
+        ),
         Commands::Rule {
             high_temp,
             low_temp,
@@ -94,7 +107,7 @@ enum Commands {
     },
     Symmetric {
         // 高温で焼く
-        #[arg(short, long, default_value_t = 1e-1)]
+        #[arg(short, long, default_value_t = 1e-3)]
         high_temp: f64,
         #[arg(short, long, default_value_t = 1e-6)]
         low_temp: f64,
@@ -102,6 +115,12 @@ enum Commands {
         low_n: usize,
         #[arg(short, long, default_value_t = 42)]
         high_n: usize,
+        #[arg(short = 'w', long = "width", default_value_t = 3)]
+        beam_width: usize,
+        #[arg(short = 'd', long = "depth", default_value_t = 10)]
+        beam_depth: usize,
+        #[arg(short = 'n', long = "neigh", default_value_t = 16)]
+        neigh_count: usize,
         #[arg(short, long, default_value = SUBMISSION_PATH)]
         path: String,
     },
