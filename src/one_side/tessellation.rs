@@ -24,14 +24,14 @@ impl Tessellation {
     const MIN_NY: usize = 3;
     const MAX_NY: usize = 8;
     const MIN_WIDTH_MERGIN: f64 = 0.0; // ビムサするレーン幅に追加する最小の余裕
-    const MAX_WIDTH_MERGIN: f64 = 0.2; // ビムサするレーン幅に追加する最大の余裕
+    const MAX_WIDTH_MERGIN: f64 = 0.5; // ビムサするレーン幅に追加する最大の余裕
     const MIN_WIDTH: f64 = 0.5; // ビムサする最小レーン幅
-    const MAX_WIDTH: f64 = 1.5; // ビムサする最大レーン幅
+    const MAX_WIDTH: f64 = 1.8; // ビムサする最大レーン幅
 
     pub fn generate(rng: &mut impl Rng) -> Self {
-        let min_theta_type156 = 20.0f64.to_radians();
-        let max_theta_type156 = 21.7f64.to_radians();
-        let min_theta_type168 = 9.5f64.to_radians();
+        let min_theta_type156 = 18.0f64.to_radians();
+        let max_theta_type156 = 23.2f64.to_radians();
+        let min_theta_type168 = 8.0f64.to_radians();
         let max_theta_type168 = 16.1f64.to_radians();
 
         loop {
