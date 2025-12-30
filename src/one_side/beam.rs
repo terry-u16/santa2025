@@ -8,7 +8,7 @@ use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use crate::{
     common::geo2d::Vec2,
     one_side::{common::ConvexHullY, placement, tessellation::Tessellation},
-    tree::Tree,
+    tree::{Tree, TreeSet},
 };
 
 pub(super) fn run_beam(
@@ -22,8 +22,7 @@ pub(super) fn run_beam(
 
     while turn < beam.len() {
         beam[turn].sort_unstable_by_key(|node| OrderedFloat(node.score));
-        beam[turn].truncate(beam_width);
-
+        beam[turn] = dedup_nodes(beam[turn].clone(), beam_width);
         //println!("[turn {}] beam size = {}", turn, beam[turn].len());
 
         let next_nodes = beam[turn]
@@ -98,4 +97,29 @@ impl BeamNode {
             score,
         }
     }
+}
+
+/// ノードの重複除去を行う
+fn dedup_nodes(nodes: Vec<BeamNode>, beam_width: usize) -> Vec<BeamNode> {
+    let mut result: Vec<BeamNode> = vec![];
+
+    for node in nodes {
+        let treeset = TreeSet::new(node.placed_trees.clone());
+        let is_unique = result.iter().all(|other| {
+            !treeset.is_within_bottleneck_threshold(
+                &other.placed_trees,
+                TreeSet::BOTTLENECK_THRESHOLD_DIST,
+            )
+        });
+
+        if is_unique {
+            result.push(node);
+
+            if result.len() >= beam_width {
+                break;
+            }
+        }
+    }
+
+    result
 }
