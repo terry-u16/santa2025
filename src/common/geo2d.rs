@@ -1,7 +1,7 @@
 use std::{
     arch::x86_64::__m256d,
     fmt::Display,
-    ops::{Add, AddAssign, Div, Mul, MulAssign, Neg, Sub, SubAssign},
+    ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign},
 };
 
 use ordered_float::OrderedFloat;
@@ -163,6 +163,12 @@ impl Div<f64> for &Vec2 {
 
     fn div(self, rhs: f64) -> Self::Output {
         Vec2::new(self.x / rhs, self.y / rhs)
+    }
+}
+
+impl DivAssign<f64> for Vec2 {
+    fn div_assign(&mut self, rhs: f64) {
+        *self = *self / rhs;
     }
 }
 
