@@ -8,7 +8,7 @@ use crate::{
 
 impl TreeSet {
     /// ボトルネック距離の閾値（デフォルト値）
-    pub const BOTTLENECK_THRESHOLD_DIST: f64 = 0.1;
+    pub const BOTTLENECK_THRESHOLD_DIST: f64 = 0.2;
 
     /// 2つの木の集合に対して木同士のマッチングを考えるとき、木ごとにデフォルトの移動距離だけ動かして完全マッチング可能かどうかを判定する。
     ///
