@@ -24,8 +24,8 @@ pub fn run_beam(
         .into_iter()
         .map(|trees| BeamNode::new(trees, vec![]))
         .collect::<Vec<_>>();
-    beam.truncate(beam_width);
     beam.sort_unstable_by_key(|node| OrderedFloat(node.score));
+    beam = dedup_nodes(beam, beam_width);
 
     let mut best_node = beam[0].clone();
     show_scores(0, &beam);
@@ -56,8 +56,7 @@ pub fn run_beam(
         next_beam.sort_unstable();
 
         // 重複除去
-        next_beam = dedup_nodes(next_beam);
-        next_beam.truncate(beam_width);
+        next_beam = dedup_nodes(next_beam, beam_width);
 
         show_scores(turn, &next_beam);
 
@@ -79,10 +78,14 @@ pub fn run_beam(
 }
 
 /// ノードの重複除去を行う
-fn dedup_nodes(nodes: Vec<BeamNode>) -> Vec<BeamNode> {
+fn dedup_nodes(nodes: Vec<BeamNode>, beam_width: usize) -> Vec<BeamNode> {
     let mut result: Vec<BeamNode> = vec![];
 
     for node in nodes {
+        if result.len() >= beam_width {
+            break;
+        }
+
         let treeset = TreeSet::new(node.trees.clone());
         let is_unique = result.iter().all(|other| {
             !treeset.is_within_bottleneck_threshold(

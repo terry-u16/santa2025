@@ -104,6 +104,10 @@ fn dedup_nodes(nodes: Vec<BeamNode>, beam_width: usize) -> Vec<BeamNode> {
     let mut result: Vec<BeamNode> = vec![];
 
     for node in nodes {
+        if result.len() >= beam_width {
+            break;
+        }
+
         let treeset = TreeSet::new(node.placed_trees.clone());
         let is_unique = result.iter().all(|other| {
             !treeset.is_within_bottleneck_threshold(
@@ -115,10 +119,6 @@ fn dedup_nodes(nodes: Vec<BeamNode>, beam_width: usize) -> Vec<BeamNode> {
 
         if is_unique {
             result.push(node);
-
-            if result.len() >= beam_width {
-                break;
-            }
         }
     }
 
