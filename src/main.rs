@@ -101,18 +101,20 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    #[command(about = "ファイルの内容を初期解とし、シンプルな焼きなましを行う。")]
     Iter {
-        #[arg(short, long, default_value_t = 1e-3)]
+        #[arg(short, long, default_value_t = 1e-3, help = "焼きなましの開始温度")]
         high_temp: f64,
-        #[arg(short, long, default_value_t = 1e-6)]
+        #[arg(short, long, default_value_t = 1e-6, help = "焼きなましの終了温度")]
         low_temp: f64,
-        #[arg(short, long, default_value = SUBMISSION_PATH)]
+        #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
+    #[command(about = "ランダム初期解を生成し、部分破壊再構築ビームサーチで改善しつつ生成する。")]
     RandInit {
-        #[arg(short, long, default_value_t = 1e-3)]
+        #[arg(short, long, default_value_t = 1e-3, help = "焼きなましの開始温度")]
         high_temp: f64,
-        #[arg(short, long, default_value_t = 1e-6)]
+        #[arg(short, long, default_value_t = 1e-6, help = "焼きなましの終了温度")]
         low_temp: f64,
         #[arg(short, long, default_value_t = 6, help = "最小の木の数")]
         from: usize,
@@ -122,64 +124,125 @@ enum Commands {
             short,
             long,
             default_value_t = 0.0,
-            help = "Nが偶数でも非対称解を使う確率"
+            help = "Nが偶数でも非対称解を使う確率（デフォルトでは点対称に絞る）"
         )]
         asymmetric_prob: f64,
-        #[arg(short, long, default_value_t = false, help = "Nが偶数の場合のみに絞る")]
+        #[arg(
+            short,
+            long,
+            default_value_t = false,
+            help = "Nが偶数の場合のみに絞るかどうか"
+        )]
         even_only: bool,
-        #[arg(short = 'w', long = "width", default_value_t = 3)]
+        #[arg(
+            short = 'w',
+            long = "width",
+            default_value_t = 8,
+            help = "ビームサーチの幅"
+        )]
         beam_width: usize,
-        #[arg(short = 'd', long = "depth", default_value_t = 10)]
+        #[arg(
+            short = 'd',
+            long = "depth",
+            default_value_t = 10,
+            help = "ビームサーチの深さ"
+        )]
         beam_depth: usize,
-        #[arg(short = 'n', long = "neigh", default_value_t = 16)]
+        #[arg(
+            short = 'n',
+            long = "neigh",
+            default_value_t = 32,
+            help = "ビームサーチの近傍の数"
+        )]
         neigh_count: usize,
-        #[arg(short, long, default_value = SUBMISSION_PATH)]
+        #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
+    #[command(about = "ルールベースで初期解を生成し、シンプルな焼きなましで改善する。")]
     Rule {
-        #[arg(short, long, default_value_t = 1e-3)]
+        #[arg(short, long, default_value_t = 1e-3, help = "焼きなましの開始温度")]
         high_temp: f64,
-        #[arg(short, long, default_value_t = 1e-6)]
+        #[arg(short, long, default_value_t = 1e-6, help = "焼きなましの終了温度")]
         low_temp: f64,
-        #[arg(short, long, default_value = SUBMISSION_PATH)]
+        #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
+    #[command(about = "ファイルの内容を初期解とし、部分破壊再構築ビームサーチを行う。")]
     Beam {
-        #[arg(short, long, default_value_t = 1e-3)]
+        #[arg(short, long, default_value_t = 1e-3, help = "焼きなましの開始温度")]
         high_temp: f64,
-        #[arg(short, long, default_value_t = 1e-6)]
+        #[arg(short, long, default_value_t = 1e-6, help = "焼きなましの終了温度")]
         low_temp: f64,
-        #[arg(short = 'w', long = "width", default_value_t = 3)]
+        #[arg(
+            short = 'w',
+            long = "width",
+            default_value_t = 8,
+            help = "ビームサーチの幅"
+        )]
         beam_width: usize,
-        #[arg(short = 'd', long = "depth", default_value_t = 10)]
+        #[arg(
+            short = 'd',
+            long = "depth",
+            default_value_t = 10,
+            help = "ビームサーチの深さ"
+        )]
         beam_depth: usize,
-        #[arg(short = 'n', long = "neigh", default_value_t = 16)]
+        #[arg(
+            short = 'n',
+            long = "neigh",
+            default_value_t = 32,
+            help = "ビームサーチの近傍の数"
+        )]
         neigh_count: usize,
-        #[arg(short = 't', long = "tile", default_value_t = false)]
+        #[arg(
+            short = 't',
+            long = "tile",
+            default_value_t = false,
+            help = "初期解をファイルの内容ではなくタイルパターンで生成するかどうか"
+        )]
         generate_tile_pattern: bool,
-        #[arg(short, long, default_value = SUBMISSION_PATH)]
+        #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
+    #[command(
+        about = "ビームサーチを行って1辺乱し初期解を生成し、その後部分破壊再構築ビームサーチを行う。"
+    )]
     OneSide {
-        #[arg(short, long, default_value_t = 1e-3)]
+        #[arg(short, long, default_value_t = 1e-3, help = "焼きなましの開始温度")]
         high_temp: f64,
-        #[arg(short, long, default_value_t = 1e-6)]
+        #[arg(short, long, default_value_t = 1e-6, help = "焼きなましの終了温度")]
         low_temp: f64,
-        #[arg(short = 'w', long = "width", default_value_t = 3)]
+        #[arg(
+            short = 'w',
+            long = "width",
+            default_value_t = 8,
+            help = "ビームサーチの幅"
+        )]
         beam_width: usize,
-        #[arg(short = 'd', long = "depth", default_value_t = 10)]
+        #[arg(
+            short = 'd',
+            long = "depth",
+            default_value_t = 10,
+            help = "ビームサーチの深さ"
+        )]
         beam_depth: usize,
-        #[arg(short = 'n', long = "neigh", default_value_t = 16)]
+        #[arg(
+            short = 'n',
+            long = "neigh",
+            default_value_t = 32,
+            help = "ビームサーチの近傍の数"
+        )]
         neigh_count: usize,
         #[arg(
             short = 't',
             long = "threshold",
-            default_value_t = 1.01,
+            default_value_t = 1.005,
             help = "初期解作成後にベスト解の何倍までならビームサーチに移行するか"
         )]
         threshold: f64,
-        #[arg(short, long, default_value = SUBMISSION_PATH)]
+        #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
+    #[command(about = "デバッグ一時実行用コマンド")]
     Debug,
 }
