@@ -13,21 +13,34 @@ impl TreeSet {
     /// 2つの木の集合に対して木同士のマッチングを考えるとき、木ごとにデフォルトの移動距離だけ動かして完全マッチング可能かどうかを判定する。
     ///
     /// - 2つの木の集合が「似ている」かどうかを判定するのに使う。
-    /// - 90°回転や左右反転した結果は同一のものとして判定する。
-    pub fn is_within_default_bottleneck_threshold(&self, other: &[Tree]) -> bool {
-        self.is_within_bottleneck_threshold(other, Self::BOTTLENECK_THRESHOLD_DIST)
+    /// - 平行移動・90°回転・左右反転した結果は同一のものとして判定したい場合、 `normalize_trees` を `true` にすること。
+    pub fn is_within_default_bottleneck_threshold(
+        &self,
+        other: &[Tree],
+        normalize_trees: bool,
+    ) -> bool {
+        self.is_within_bottleneck_threshold(
+            other,
+            Self::BOTTLENECK_THRESHOLD_DIST,
+            normalize_trees,
+        )
     }
 
     /// 2つの木の集合に対して木同士のマッチングを考えるとき、指定された最大移動距離で完全マッチング可能かどうかを判定する。
     ///
     /// - 2つの木の集合が「似ている」かどうかを判定するのに使う。
-    /// - 90°回転や左右反転した結果は同一のものとして判定する。
-    pub fn is_within_bottleneck_threshold(&self, other: &[Tree], threshold_dist: f64) -> bool {
+    /// - 平行移動・90°回転・左右反転した結果は同一のものとして判定したい場合、 `normalize_trees` を `true` にすること。
+    pub fn is_within_bottleneck_threshold(
+        &self,
+        other: &[Tree],
+        threshold_dist: f64,
+        normalize_trees: bool,
+    ) -> bool {
         assert_eq!(self.trees.len(), other.len());
 
         let n = self.trees.len();
-        let points0 = to_normalized_points(&self.trees);
-        let mut points1 = to_normalized_points(other);
+        let points0 = to_points(&self.trees, normalize_trees);
+        let mut points1 = to_points(other, normalize_trees);
         let threshold_dist_squared = threshold_dist * threshold_dist;
 
         for _ in 0..2 {
@@ -36,6 +49,10 @@ impl TreeSet {
 
                 if has_matching(n, threshold_dist_squared, &points0, &points1) {
                     return true;
+                }
+
+                if !normalize_trees {
+                    return false;
                 }
             }
 
@@ -77,8 +94,13 @@ fn has_matching(
 }
 
 /// 各木の15点を原点中心に正規化したものを返す
-fn to_normalized_points(trees: &[Tree]) -> Vec<[Vec2; 15]> {
+fn to_points(trees: &[Tree], normalize_translation: bool) -> Vec<[Vec2; 15]> {
     let mut points = trees.iter().map(|tree| tree.calc_points()).collect_vec();
+
+    if !normalize_translation {
+        return points;
+    }
+
     let mut mean = Vec2::ZERO;
 
     for &p in points.iter().flatten() {

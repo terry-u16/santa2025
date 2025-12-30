@@ -109,6 +109,7 @@ fn dedup_nodes(nodes: Vec<BeamNode>, beam_width: usize) -> Vec<BeamNode> {
             !treeset.is_within_bottleneck_threshold(
                 &other.placed_trees,
                 TreeSet::BOTTLENECK_THRESHOLD_DIST,
+                false,
             )
         });
 

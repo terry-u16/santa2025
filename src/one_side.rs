@@ -100,7 +100,7 @@ pub fn generate_init_by_beam(
     rng: &mut impl Rng,
 ) -> anyhow::Result<Vec<Vec<Tree>>> {
     const BEAM_NEIGH_COUNT: usize = 20;
-    const BEAM_WIDTH: usize = 500;
+    const BEAM_WIDTH: usize = 1000;
     const MAX_BRUSH_UP_COUNT: usize = 128;
     let tessellation = tessellation::Tessellation::generate(rng);
 

@@ -171,7 +171,7 @@ fn dedup_nodes(nodes: Vec<BeamNode>) -> Vec<BeamNode> {
         let treeset = TreeSet::new(node.trees.clone());
         let is_unique = result
             .iter()
-            .all(|other| !treeset.is_within_default_bottleneck_threshold(&other.trees));
+            .all(|other| !treeset.is_within_default_bottleneck_threshold(&other.trees, true));
 
         if is_unique {
             result.push(node);
