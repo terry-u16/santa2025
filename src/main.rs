@@ -32,6 +32,7 @@ fn main() -> anyhow::Result<()> {
             from,
             to,
             asymmetric_prob,
+            even_only,
             beam_width,
             neigh_count,
             path,
@@ -41,6 +42,7 @@ fn main() -> anyhow::Result<()> {
             high_temp,
             low_temp,
             asymmetric_prob,
+            even_only,
             beam_width,
             neigh_count,
             &path,
@@ -121,6 +123,8 @@ enum Commands {
             help = "Nが偶数でも非対称解を使う確率"
         )]
         asymmetric_prob: f64,
+        #[arg(short, long, default_value_t = false, help = "Nが偶数の場合のみに絞る")]
+        even_only: bool,
         #[arg(short = 'w', long = "width", default_value_t = 3)]
         beam_width: usize,
         // ビーム幅はNに応じて自動設定

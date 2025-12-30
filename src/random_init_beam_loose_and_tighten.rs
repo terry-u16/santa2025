@@ -24,6 +24,7 @@ pub fn run(
     high_temp: f64,
     low_temp: f64,
     asymmetric_prob: f64,
+    even_only: bool,
     beam_width: usize,
     neigh_count: usize,
     path: &str,
@@ -41,6 +42,11 @@ pub fn run(
         let sender = updater.sender();
 
         let mut cases = (min_n..=max_n).collect_vec();
+
+        if even_only {
+            cases.retain(|&n| n % 2 == 0);
+        }
+
         cases.shuffle(&mut rng);
 
         for n in cases {
