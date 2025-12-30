@@ -1,6 +1,6 @@
 use crate::{
     normal_annealer::{self, loose_and_tighten},
-    tree::Tree,
+    tree::{Tree, TreeSet},
 };
 use itertools::Itertools as _;
 use ordered_float::OrderedFloat;
@@ -8,8 +8,6 @@ use owo_colors::OwoColorize as _;
 use rand::SeedableRng as _;
 use rand_pcg::Pcg64Dxsm;
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
-use rustc_hash::{FxHashSet, FxHasher};
-use std::hash::{Hash as _, Hasher as _};
 
 pub fn run_beam(
     trees: Vec<Vec<Tree>>,
@@ -58,9 +56,7 @@ pub fn run_beam(
         next_beam.sort_unstable();
 
         // 重複除去
-        let mut hashset = FxHashSet::default();
-        next_beam.retain(|node| hashset.insert(node.hash));
-
+        next_beam = dedup_nodes(next_beam);
         next_beam.truncate(beam_width);
 
         show_scores(turn, &next_beam);
@@ -82,6 +78,25 @@ pub fn run_beam(
     best_node.trees.clone()
 }
 
+/// ノードの重複除去を行う
+fn dedup_nodes(nodes: Vec<BeamNode>) -> Vec<BeamNode> {
+    let mut result: Vec<BeamNode> = vec![];
+
+    for node in nodes {
+        let treeset = TreeSet::new(node.trees.clone());
+        let is_unique = result.iter().all(|other| {
+            !treeset
+                .is_within_bottleneck_threshold(&other.trees, TreeSet::BOTTLENECK_THRESHOLD_DIST)
+        });
+
+        if is_unique {
+            result.push(node);
+        }
+    }
+
+    result
+}
+
 fn show_scores(turn: usize, beam: &Vec<BeamNode>) {
     let output = beam
         .iter()
@@ -95,7 +110,6 @@ struct BeamNode {
     trees: Vec<Tree>,
     score: f64,
     score_history: Vec<f64>,
-    hash: u64,
 }
 
 impl BeamNode {
@@ -103,43 +117,10 @@ impl BeamNode {
         let score = normal_annealer::single::calc_actual_score(&trees);
         score_history.push(score);
 
-        let min_x = trees
-            .iter()
-            .map(|t| t.center().x)
-            .fold(f64::INFINITY, f64::min);
-        let min_y = trees
-            .iter()
-            .map(|t| t.center().y)
-            .fold(f64::INFINITY, f64::min);
-
-        // 木のtop/bottomの座標をGRID_SIZE単位のグリッドに丸め込んだものを考え、
-        // その多重集合をハッシュとする
-        let mut hash = 0u64;
-
-        const GRID_SIZE: f64 = 0.5;
-
-        for tree in &trees {
-            let mut hasher = FxHasher::default();
-            let top = tree.calc_top();
-            let bottom = tree.calc_bottom();
-
-            let x0 = ((top.x - min_x) / GRID_SIZE).round() as u64;
-            let y0 = ((top.y - min_y) / GRID_SIZE).round() as u64;
-            let x1 = ((bottom.x - min_x) / GRID_SIZE).round() as u64;
-            let y1 = ((bottom.y - min_y) / GRID_SIZE).round() as u64;
-            x0.hash(&mut hasher);
-            y0.hash(&mut hasher);
-            x1.hash(&mut hasher);
-            y1.hash(&mut hasher);
-
-            hash = hash.wrapping_add(hasher.finish());
-        }
-
         Self {
             trees,
             score,
             score_history,
-            hash,
         }
     }
 }

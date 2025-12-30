@@ -1,12 +1,11 @@
-pub mod combination;
 pub mod bottolneck_matching;
+pub mod combination;
 
 use crate::common::{
     geo2d::{Vec2, intersects4},
     simd::{AVX2_F64_W, AlignedF64},
 };
 use anyhow::Result;
-use itertools::Itertools;
 use num::Integer;
 use std::{arch::x86_64::*, ops::Index};
 

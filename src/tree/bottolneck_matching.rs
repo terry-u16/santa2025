@@ -7,8 +7,19 @@ use crate::{
 };
 
 impl TreeSet {
+    /// ボトルネック距離の閾値（デフォルト値）
+    pub const BOTTLENECK_THRESHOLD_DIST: f64 = 0.15;
+
+    /// 2つの木の集合に対して木同士のマッチングを考えるとき、木ごとにデフォルトの移動距離だけ動かして完全マッチング可能かどうかを判定する。
+    ///
+    /// - 2つの木の集合が「似ている」かどうかを判定するのに使う。
+    /// - 90°回転や左右反転した結果は同一のものとして判定する。
+    pub fn is_within_default_bottleneck_threshold(&self, other: &[Tree]) -> bool {
+        self.is_within_bottleneck_threshold(other, Self::BOTTLENECK_THRESHOLD_DIST)
+    }
+
     /// 2つの木の集合に対して木同士のマッチングを考えるとき、指定された最大移動距離で完全マッチング可能かどうかを判定する。
-    /// 
+    ///
     /// - 2つの木の集合が「似ている」かどうかを判定するのに使う。
     /// - 90°回転や左右反転した結果は同一のものとして判定する。
     pub fn is_within_bottleneck_threshold(&self, other: &[Tree], threshold_dist: f64) -> bool {
@@ -93,10 +104,7 @@ fn calc_dist_squared(points0: &[Vec2; 15], points1: &[Vec2; 15]) -> f64 {
     points1b.rotate_left(1);
     points1b.reverse();
 
-    eprintln!("{:?}", points1a);
-    eprintln!("{:?}", points1b);
-
-    let mut min_dist = 0.0;
+    let mut min_dist = f64::MAX;
 
     for points1 in [&points1a, &points1b] {
         // 木の15点のうち、最も離れている点の距離を採用する（その距離だけ木の移動が必要）
