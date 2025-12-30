@@ -34,6 +34,7 @@ fn main() -> anyhow::Result<()> {
             asymmetric_prob,
             even_only,
             beam_width,
+            beam_depth,
             neigh_count,
             path,
         } => random_init_beam_loose_and_tighten::run(
@@ -44,6 +45,7 @@ fn main() -> anyhow::Result<()> {
             asymmetric_prob,
             even_only,
             beam_width,
+            beam_depth,
             neigh_count,
             &path,
         ),
@@ -127,9 +129,8 @@ enum Commands {
         even_only: bool,
         #[arg(short = 'w', long = "width", default_value_t = 3)]
         beam_width: usize,
-        // ビーム幅はNに応じて自動設定
-        //#[arg(short = 'd', long = "depth", default_value_t = 10)]
-        //beam_depth: usize,
+        #[arg(short = 'd', long = "depth", default_value_t = 10)]
+        beam_depth: usize,
         #[arg(short = 'n', long = "neigh", default_value_t = 16)]
         neigh_count: usize,
         #[arg(short, long, default_value = SUBMISSION_PATH)]

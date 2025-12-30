@@ -26,6 +26,7 @@ pub fn run(
     asymmetric_prob: f64,
     even_only: bool,
     beam_width: usize,
+    beam_depth: usize,
     neigh_count: usize,
     path: &str,
 ) -> Result<()> {
@@ -62,9 +63,6 @@ pub fn run(
                 println!("{}", message.cyan());
                 Box::new(SymmetricAnnealer::new(high_temp, low_temp, n))
             };
-
-            // ビーム深さを木の本数と同一に設定
-            let beam_depth = n;
 
             let trees = generate_initial_solution(beam_width * neigh_count, annealer.as_ref());
             let trees = run_beam(
