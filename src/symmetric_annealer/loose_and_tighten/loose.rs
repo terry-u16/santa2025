@@ -113,10 +113,10 @@ impl State {
         for i in 0..env.n / 2 {
             let tree0 = &trees[2 * i];
             let tree1 = &trees[2 * i + 1];
-            score += env
-                .target_point
-                .dist(&tree0.calc_centroid())
-                .min(env.target_point.dist(&tree1.calc_centroid()));
+
+            let d0 = tree0.calc_dist_from_tree_convex_to_point(&env.target_point);
+            let d1 = tree1.calc_dist_from_tree_convex_to_point(&env.target_point);
+            score += d0.min(d1);
         }
 
         let scale = env.start_temp;
@@ -209,29 +209,25 @@ impl annealing::Neighbor for MoveSingle {
         threshold: f64,
     ) -> Option<<Self::State as annealing::State>::Score> {
         let tree0 = &state.trees[2 * self.tree_index];
-        let old_centroid0 = tree0.calc_centroid();
-        let old_centroid1 = -old_centroid0;
+        let tree1 = &state.trees[2 * self.tree_index + 1];
         let new_center0 = tree0.center() + self.dxy;
         let new_theta0 = tree0.rotation() + self.dtheta;
-        let new_centroid0 = new_center0 + Tree::CENTROID.rotate(new_theta0);
-        let new_centroid1 = -new_centroid0;
 
-        let old_dist = env
-            .target_point
-            .dist(&old_centroid0)
-            .min(env.target_point.dist(&old_centroid1));
-        let new_dist = env
-            .target_point
-            .dist(&new_centroid0)
-            .min(env.target_point.dist(&new_centroid1));
+        let new_tree0 = Tree::new(new_center0, new_theta0);
+        let new_tree1 = Tree::new(-new_center0, new_theta0 + PI);
+
+        let old_dist = tree0
+            .calc_dist_from_tree_convex_to_point(&env.target_point)
+            .min(tree1.calc_dist_from_tree_convex_to_point(&env.target_point));
+        let new_dist = new_tree0
+            .calc_dist_from_tree_convex_to_point(&env.target_point)
+            .min(new_tree1.calc_dist_from_tree_convex_to_point(&env.target_point));
         let dist_diff = new_dist - old_dist;
         let new_score = state.score + dist_diff;
 
         if new_score < threshold {
             return None;
         }
-
-        let new_tree0 = Tree::new(new_center0, new_theta0);
 
         if new_tree0.min_x() < env.square.min_x
             || new_tree0.max_x() > env.square.max_x
@@ -240,8 +236,6 @@ impl annealing::Neighbor for MoveSingle {
         {
             return None;
         }
-
-        let new_tree1 = Tree::new(-new_center0, new_theta0 + PI);
 
         if state
             .trees

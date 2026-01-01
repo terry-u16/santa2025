@@ -109,7 +109,7 @@ impl State {
         let mut score = 0.0;
 
         for tree in trees.iter() {
-            score += env.target_point.dist(&tree.calc_centroid());
+            score += tree.calc_dist_from_tree_convex_to_point(&env.target_point);
         }
 
         let scale = env.start_temp;
@@ -200,21 +200,18 @@ impl annealing::Neighbor for MoveSingle {
         threshold: f64,
     ) -> Option<<Self::State as annealing::State>::Score> {
         let tree = &state.trees[self.tree_index];
-        let old_centroid = tree.calc_centroid();
         let new_center = tree.center() + self.dxy;
         let new_theta = tree.rotation() + self.dtheta;
-        let new_centroid = new_center + Tree::CENTROID.rotate(new_theta);
+        let new_tree = Tree::new(new_center, new_theta);
 
-        let old_dist = env.target_point.dist(&old_centroid);
-        let new_dist = env.target_point.dist(&new_centroid);
+        let old_dist = tree.calc_dist_from_tree_convex_to_point(&env.target_point);
+        let new_dist = new_tree.calc_dist_from_tree_convex_to_point(&env.target_point);
         let dist_diff = new_dist - old_dist;
         let new_score = state.score + dist_diff;
 
         if new_score < threshold {
             return None;
         }
-
-        let new_tree = Tree::new(new_center, new_theta);
 
         if new_tree.min_x() < env.square.min_x
             || new_tree.max_x() > env.square.max_x
