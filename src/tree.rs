@@ -1,5 +1,6 @@
 pub mod bottolneck_matching;
 pub mod combination;
+mod convex_dist;
 
 use crate::common::{
     geo2d::{Vec2, intersects4},

@@ -247,6 +247,28 @@ impl Segment {
 
         ab.cross(&ac) * ab.cross(&ad) <= 0.0 && cd.cross(&ca) * cd.cross(&cb) <= 0.0
     }
+
+    pub fn dist_to_point(&self, p: &Vec2) -> f64 {
+        self.dist_sq_to_point(p).sqrt()
+    }
+
+    /// 線分と点との距離の二乗を計算する
+    pub fn dist_sq_to_point(&self, p: &Vec2) -> f64 {
+        const EPS: f64 = 1e-9;
+        let ap = *p - self.p0;
+        let ab = self.p1 - self.p0;
+        let ab_len_sq = ab.len_sq();
+
+        if ab_len_sq == 0.0 {
+            // a == b
+            return ap.len_sq();
+        }
+
+        let t = (ap.dot(&ab) / ab_len_sq).clamp(0.0, 1.0);
+        let projection = self.p0 + ab * t;
+        let pp = *p - projection;
+        pp.len_sq()
+    }
 }
 
 #[target_feature(enable = "avx,avx2,fma")]
