@@ -9,18 +9,17 @@ use crate::{
 impl Tree {
     /// 2つのツリーが十分近くにあるかどうかを判定する
     ///
-    /// 十分近いとは、ツリーの凸包同士の距離が 0.1 以下であることを指す
-    pub fn are_neighbors(&self, other: &Tree) -> bool {
-        const PRUNE_DISTANCE: f64 = 2.0;
-        const NEIGHBOR_THRESHOLD: f64 = 0.1;
+    /// 十分近いとは、ツリーの凸包同士の距離が neighbor_threshold 以下であることを指す
+    pub fn is_neighbor_of(&self, other: &Tree, neighbor_threshold: f64) -> bool {
+        let prune_distsance = neighbor_threshold + 1.6;
 
-        if self.center().dist_sq(&other.center()) >= PRUNE_DISTANCE * PRUNE_DISTANCE {
+        if self.center().dist_sq(&other.center()) >= prune_distsance * prune_distsance {
             return false;
         }
 
         let dist = self.calc_distance_between_tree_convex(other);
 
-        dist <= NEIGHBOR_THRESHOLD
+        dist <= neighbor_threshold
     }
 
     /// 2つのツリーの凸包同士の距離を計算する
@@ -28,7 +27,7 @@ impl Tree {
         let minkowski_sub =
             calc_minkowski_sub_convex(self.calc_convex_hull(), tree1.calc_convex_hull());
 
-        if contains_origin(&minkowski_sub) {
+        if contains_point(&minkowski_sub, &Vec2::ZERO) {
             return 0.0;
         }
 
@@ -45,6 +44,34 @@ impl Tree {
         }
 
         min_dist_sq.sqrt()
+    }
+
+    /// ツリーの凸包から点までの距離を計算する
+    pub fn calc_dist_from_tree_convex_to_point(&self, point: &Vec2) -> f64 {
+        self.calc_dist_sq_from_tree_convex_to_point(point).sqrt()
+    }
+
+    /// ツリーの凸包から点までの距離の二乗を計算する
+    pub fn calc_dist_sq_from_tree_convex_to_point(&self, point: &Vec2) -> f64 {
+        let tree_convex = self.calc_convex_hull();
+
+        if contains_point(&tree_convex, point) {
+            return 0.0;
+        }
+
+        let mut min_dist_sq = f64::INFINITY;
+        let n = tree_convex.len();
+
+        for i in 0..n {
+            let p = tree_convex[i];
+            let q = tree_convex[(i + 1) % n];
+            let seg = Segment::new(p, q);
+
+            let dist_sq = seg.dist_sq_to_point(point);
+            min_dist_sq.change_min(dist_sq);
+        }
+
+        min_dist_sq
     }
 }
 
@@ -142,7 +169,8 @@ fn to_edge_vecs(polygon: [Vec2; 5]) -> [Vec2; 5] {
     segments
 }
 
-fn contains_origin(polygon: &[Vec2]) -> bool {
+/// 凸包が点を含むかどうかを判定する
+fn contains_point(polygon: &[Vec2], p: &Vec2) -> bool {
     ensure_ccw(polygon);
 
     let n = polygon.len();
@@ -151,7 +179,7 @@ fn contains_origin(polygon: &[Vec2]) -> bool {
         let a = &polygon[i];
         let b = &polygon[(i + 1) % n];
 
-        let dir = a.turn_direction(b, &Vec2::ZERO);
+        let dir = a.turn_direction(b, p);
 
         if dir == TurnDirection::Right {
             return false;

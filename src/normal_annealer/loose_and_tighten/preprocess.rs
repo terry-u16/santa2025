@@ -7,7 +7,8 @@ use crate::{
 };
 use itertools::Itertools;
 use ordered_float::OrderedFloat;
-use rand::Rng;
+use rand::{Rng, seq::SliceRandom};
+use std::cmp::Reverse;
 pub use target_point::select_target_point;
 
 pub(super) fn gen_square(trees: &[Tree]) -> Square {
@@ -51,19 +52,53 @@ pub(super) fn choose_trees_to_remove(
     trees: &[Tree],
     target_point: &Vec2,
     remove_count: usize,
+    rng: &mut impl Rng,
 ) -> Vec<usize> {
-    let dists_sq = trees
+    let n = trees.len();
+    let mut graph = vec![vec![]; n];
+
+    for i in 0..n {
+        for j in (i + 1)..n {
+            if trees[i].is_neighbor_of(&trees[j], 0.01) {
+                graph[i].push(j);
+                graph[j].push(i);
+            }
+        }
+    }
+
+    let dists_from_target = trees
         .iter()
-        .map(|t| {
-            let centroid = t.center() + Tree::CENTROID.rotate(t.rotation());
-            centroid.dist_sq(target_point)
-        })
+        .map(|t| t.calc_dist_sq_from_tree_convex_to_point(target_point))
         .collect_vec();
-    let mut indices = (0..trees.len()).collect_vec();
-    indices.select_nth_unstable_by_key(remove_count, |&d| OrderedFloat(dists_sq[d]));
 
-    let mut result = indices[..remove_count].to_vec();
+    // popしていきたいので逆順にソート
+    // 凸包と近似しているので、距離0の点が複数ある可能性に注意
+    let mut init_points = (0..n).collect_vec();
+    init_points.shuffle(rng);
+    init_points.sort_by_key(|&i| Reverse(OrderedFloat(dists_from_target[i])));
+
+    let mut result = vec![];
+    let mut candidates = vec![];
+
+    // BFSっぽく乱択
+    while result.len() < remove_count {
+        if candidates.is_empty() {
+            let next = init_points.pop().unwrap();
+            candidates.push(next);
+            continue;
+        }
+
+        let i = rng.random_range(0..candidates.len());
+        let v = candidates.swap_remove(i);
+        result.push(v);
+
+        for &u in &graph[v] {
+            if !result.contains(&u) && !candidates.contains(&u) {
+                candidates.push(u);
+            }
+        }
+    }
+
     result.sort_unstable();
-
     result
 }
