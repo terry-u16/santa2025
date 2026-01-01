@@ -59,7 +59,7 @@ pub(super) fn choose_trees_to_remove(
 
     for i in 0..n {
         for j in (i + 1)..n {
-            if trees[i].is_neighbor_of(&trees[j], 0.01) {
+            if trees[i].is_neighbor_of(&trees[j], 0.05) {
                 graph[i].push(j);
                 graph[j].push(i);
             }

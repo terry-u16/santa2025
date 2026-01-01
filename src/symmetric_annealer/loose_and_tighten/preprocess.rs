@@ -63,7 +63,7 @@ pub(super) fn choose_trees_to_remove(
             let ti1 = &trees[2 * i + 1];
             let tj0 = &trees[2 * j];
             let tj1 = &trees[2 * j + 1];
-            const THRESHOLD: f64 = 0.01;
+            const THRESHOLD: f64 = 0.05;
 
             if ti0.is_neighbor_of(tj0, THRESHOLD)
                 || ti0.is_neighbor_of(tj1, THRESHOLD)
