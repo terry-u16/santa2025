@@ -82,10 +82,12 @@ pub(super) fn choose_trees_to_remove(
 
     // BFSっぽく乱択
     while result.len() < remove_count {
-        if candidates.is_empty() {
+        while candidates.is_empty() {
             let next = init_points.pop().unwrap();
-            candidates.push(next);
-            continue;
+
+            if !result.contains(&next) {
+                candidates.push(next);
+            }
         }
 
         let i = rng.random_range(0..candidates.len());
