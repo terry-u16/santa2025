@@ -33,7 +33,7 @@ pub fn run_beam(
     for turn in 1..=beam_depth {
         let neigh_count = neigh_count * beam_width / beam.len();
 
-        let mut next_beam = beam
+        let next_beam = beam
             .iter()
             .flat_map(|node| (0..neigh_count).map(move |_| node))
             .rev() // 良さげなノードを並列スレッド数が少ない状態で処理できると嬉しい
@@ -48,23 +48,18 @@ pub fn run_beam(
             .flatten()
             .collect::<Vec<_>>();
 
-        if next_beam.is_empty() {
-            println!("No node found, stopping beam search.");
-            break;
-        }
+        beam.extend(next_beam);
 
-        next_beam.sort_unstable();
+        beam.sort_unstable();
 
         // 重複除去
-        next_beam = dedup_nodes(next_beam, beam_width);
+        beam = dedup_nodes(beam, beam_width);
 
-        show_scores(turn, &next_beam);
+        show_scores(turn, &beam);
 
-        if next_beam[0].score < best_node.score {
-            best_node = next_beam[0].clone();
+        if beam[0].score < best_node.score {
+            best_node = beam[0].clone();
         }
-
-        beam = next_beam;
     }
 
     let history = best_node
