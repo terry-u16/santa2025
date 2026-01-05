@@ -15,7 +15,7 @@ pub fn generate(n: usize) -> Vec<Vec<Tree>> {
     let theta168 = 12.3f64.to_radians();
     let mut candidates = vec![];
 
-    let type_cands = [true];
+    let type_cands = [false, true];
 
     for is_type168 in type_cands {
         let theta = if is_type168 { theta168 } else { theta156 };
