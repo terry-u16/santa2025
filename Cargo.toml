@@ -10,6 +10,7 @@ clap = { version = "4.5.53", features = ["derive"] }
 fixedbitset = "0.5.7"
 itertools = "0.14.0"
 num = "0.4.3"
+num_cpus = "1.17.0"
 ordered-float = "5.1.0"
 owo-colors = "4.2.3"
 primitive-types = "0.14.0"

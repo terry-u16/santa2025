@@ -12,6 +12,7 @@ pub mod symmetric_annealer;
 mod symmetric_annealing;
 mod tile_pattern;
 mod tree;
+mod symmetric_tessellation;
 
 use clap::{Parser as _, Subcommand};
 
