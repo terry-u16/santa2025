@@ -10,6 +10,7 @@ mod random_init_beam_loose_and_tighten;
 mod rule_based_init_solution;
 pub mod symmetric_annealer;
 mod symmetric_annealing;
+mod symmetric_tessellation;
 mod tile_pattern;
 mod tree;
 
@@ -49,6 +50,14 @@ fn main() -> anyhow::Result<()> {
             neigh_count,
             &path,
         ),
+        Commands::SymmetricTile {
+            from,
+            to,
+            beam_width,
+            beam_depth,
+            neigh_count,
+            path,
+        } => symmetric_tessellation::run(from, to, beam_width, beam_depth, neigh_count, &path),
         Commands::Rule {
             high_temp,
             low_temp,
@@ -110,7 +119,7 @@ enum Commands {
         #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
-    #[command(about = "ランダム初期解を生成し、部分破壊再構築ビームサーチで改善しつつ生成する。")]
+    #[command(about = "ランダム初期解を生成し、部分破壊再構築ビームサーチで改善する。")]
     RandInit {
         #[arg(short, long, default_value_t = 1e-3, help = "焼きなましの開始温度")]
         high_temp: f64,
@@ -134,6 +143,36 @@ enum Commands {
             help = "Nが偶数の場合のみに絞るかどうか"
         )]
         even_only: bool,
+        #[arg(
+            short = 'w',
+            long = "width",
+            default_value_t = 8,
+            help = "ビームサーチの幅"
+        )]
+        beam_width: usize,
+        #[arg(
+            short = 'd',
+            long = "depth",
+            default_value_t = 10,
+            help = "ビームサーチの深さ"
+        )]
+        beam_depth: usize,
+        #[arg(
+            short = 'n',
+            long = "neigh",
+            default_value_t = 32,
+            help = "ビームサーチの近傍の数"
+        )]
+        neigh_count: usize,
+        #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
+        path: String,
+    },
+    #[command(about = "点対称なタイルパターンを構築し、部分破壊再構築ビームサーチで改善する。")]
+    SymmetricTile {
+        #[arg(short, long, default_value_t = 10, help = "最小の木の数")]
+        from: usize,
+        #[arg(short, long, default_value_t = 100, help = "最大の木の数")]
+        to: usize,
         #[arg(
             short = 'w',
             long = "width",
