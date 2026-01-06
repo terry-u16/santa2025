@@ -90,8 +90,8 @@ fn generate_initial_solution(n: usize) -> Vec<Vec<Tree>> {
         .collect::<Vec<_>>();
     results.sort_unstable_by_key(|&(_, score)| OrderedFloat(score));
 
-    // 上位2つのみを返す
-    const TOP_K: usize = 2;
+    // 上位TOP_K個のみを返す
+    const TOP_K: usize = 3;
     let results = results
         .into_iter()
         .take(TOP_K)
