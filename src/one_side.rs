@@ -85,6 +85,7 @@ pub fn run(
             beam_width,
             beam_depth,
             neigh_count,
+            None,
         );
         let score = normal_annealer::single::calc_actual_score(&trees);
         best_scores[n - 1].change_min(score);

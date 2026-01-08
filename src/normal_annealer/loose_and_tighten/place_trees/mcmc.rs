@@ -11,14 +11,14 @@ use std::f64::consts::PI;
 pub fn sample_candidates(
     trees: Vec<Tree>,
     target_point: Vec2,
-    remove_count: usize,
+    needed_count: usize,
     square: &Square,
     rng: &mut impl Rng,
 ) -> Result<Vec<Tree>> {
     let collision_checker = TreeSet::new(trees.clone());
     let init_tree = place_one_tree(&collision_checker, target_point, square, rng)?;
 
-    if remove_count == 1 {
+    if needed_count == 1 {
         return Ok(vec![init_tree]);
     }
 

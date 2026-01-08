@@ -70,6 +70,7 @@ fn main() -> anyhow::Result<()> {
             beam_depth,
             neigh_count,
             generate_tile_pattern,
+            cross_size,
             path,
         } => beam_loose_and_tighten::run(
             high_temp,
@@ -78,6 +79,7 @@ fn main() -> anyhow::Result<()> {
             beam_depth,
             neigh_count,
             generate_tile_pattern,
+            cross_size,
             &path,
         ),
         Commands::OneSide {
@@ -240,6 +242,12 @@ enum Commands {
             help = "初期解をファイルの内容ではなくタイルパターンで生成するかどうか"
         )]
         generate_tile_pattern: bool,
+        #[arg(
+            long = "cross-size",
+            default_value_t = false,
+            help = "step 0→1 の近傍の半分を n±1 の解から生成する"
+        )]
+        cross_size: bool,
         #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
