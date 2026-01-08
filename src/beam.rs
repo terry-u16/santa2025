@@ -77,7 +77,7 @@ pub fn run_beam(
                     )
                     .ok()
                     .map(|trees| {
-                        BeamNode::new_with_origin(trees, node.score_history.clone(), Origin::Normal)
+                        BeamNode::new_with_origin(trees, node.score_history.clone(), node.origin)
                     }),
                     BeamTask::Cross(pattern) => loose_and_tighten::run_with_counts(
                         pattern.base.as_slice(),
