@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::BTreeSet, time::Duration};
 
 use crate::{
     beam,
@@ -8,7 +8,7 @@ use crate::{
     tile_pattern,
     tree::Tree,
 };
-use anyhow::{Context as _, Result};
+use anyhow::{Context as _, Result, bail};
 use itertools::Itertools;
 use rand::{Rng, SeedableRng as _, seq::SliceRandom as _};
 use rand_pcg::Pcg64Dxsm;
@@ -21,9 +21,11 @@ pub fn run(
     neigh_count: usize,
     generate_tile_pattern: bool,
     cross_size: bool,
+    n_spec: Vec<String>,
     path: &str,
 ) -> Result<()> {
     let mut rng = Pcg64Dxsm::from_os_rng();
+    let base_cases = parse_n_spec(&n_spec)?;
 
     loop {
         let datetime = time::OffsetDateTime::now_local()
@@ -37,7 +39,7 @@ pub fn run(
         let updater = io::SolutionUpdater::new(path)?;
         let sender = updater.sender();
 
-        let mut cases = (4..=200).collect_vec();
+        let mut cases = base_cases.clone();
         cases.shuffle(&mut rng);
 
         for n in cases {
@@ -98,6 +100,65 @@ pub fn run(
             sender.send(io::Message::Update(cand)).unwrap();
         }
     }
+}
+
+fn parse_n_spec(specs: &[String]) -> Result<Vec<usize>> {
+    if specs.len() > 1 {
+        bail!("'-N' は1回のみ指定できます（例: -N 10,12,20..=30）");
+    }
+
+    if specs.is_empty() {
+        return Ok((4..=200).collect());
+    }
+
+    let spec = specs[0].trim();
+    if spec.is_empty() {
+        bail!("'-N' の指定が空です");
+    }
+
+    let mut set = BTreeSet::new();
+
+    for raw in spec.split(',') {
+        let token = raw.trim();
+        if token.is_empty() {
+            bail!("'-N' の指定に空要素があります");
+        }
+
+        if let Some((start_str, rest)) = token.split_once("..") {
+            let start = parse_n_value(start_str)?;
+            let end_str = rest.strip_prefix('=').unwrap_or(rest);
+            let end = parse_n_value(end_str)?;
+            if start > end {
+                bail!("'-N' の範囲指定が不正です: {} > {}", start, end);
+            }
+            for n in start..=end {
+                set.insert(n);
+            }
+        } else {
+            let n = parse_n_value(token)?;
+            set.insert(n);
+        }
+    }
+
+    if set.is_empty() {
+        bail!("'-N' の結果が空です");
+    }
+
+    Ok(set.into_iter().collect_vec())
+}
+
+fn parse_n_value(value: &str) -> Result<usize> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        bail!("'-N' の値が空です");
+    }
+    let n: usize = trimmed
+        .parse()
+        .with_context(|| format!("'-N' の値を整数として解釈できません: {}", trimmed))?;
+    if !(1..=200).contains(&n) {
+        bail!("'-N' の値は1..=200の範囲で指定してください（指定: {}）", n);
+    }
+    Ok(n)
 }
 
 fn generate_initial_solution(n: usize, rng: &mut impl rand::Rng) -> Vec<Tree> {
