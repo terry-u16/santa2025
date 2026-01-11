@@ -1,12 +1,12 @@
 use crate::{
-    common::util::ChangeMinMax,
+    common::{annealing, util::ChangeMinMax},
     io::{self, Candidate, DATETIME_FORMAT, Message},
     normal_annealer,
     tree::{Tree, TreeSet},
 };
 use anyhow::Context as _;
 use owo_colors::OwoColorize;
-use rand::{SeedableRng, seq::SliceRandom as _};
+use rand::{Rng as _, SeedableRng, seq::SliceRandom as _};
 use rand_pcg::Pcg64Dxsm;
 use std::fmt::Write as _;
 use std::{collections::VecDeque, sync::mpsc::Sender};
@@ -110,6 +110,29 @@ fn ils_main(
                     break;
                 }
             }
+        }
+
+        // 長めに焼きなましを実行
+        let env = normal_annealer::single::Env::new(n, 1e-3, 1e-6);
+        let state = normal_annealer::single::State::new(&env, current_trees.clone());
+        let (state, _stats) = annealing::run_annealing::<
+            normal_annealer::single::Neighbors,
+            annealing::SimdSelector,
+            128,
+        >(
+            &env,
+            state,
+            env.start_temp,
+            env.end_temp,
+            std::time::Duration::from_millis((n as f64 * 100.0) as u64),
+            rng.random(),
+        );
+        let new_trees = state.trees().clone();
+        let new_score = normal_annealer::single::calc_actual_score(&new_trees);
+
+        if current_score.change_min(new_score) {
+            current_trees = new_trees;
+            current_score = new_score;
         }
 
         // ベスト更新の確認
