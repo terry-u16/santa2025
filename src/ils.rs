@@ -252,7 +252,7 @@ fn random_reset(
 
     // 悪化量Δのとき、リセット確率は reset_prob * (Δ/ils_temperature)^2 とする
     let x = delta_score / ils_temperature;
-    let prob = reset_prob * x * x;
+    let prob = (reset_prob * x * x).min(1.0);
     rng.random_bool(prob)
 }
 
