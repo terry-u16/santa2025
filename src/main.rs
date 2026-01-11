@@ -2,6 +2,7 @@ pub mod beam;
 mod beam_loose_and_tighten;
 mod common;
 mod debug;
+mod ils;
 mod io;
 mod iterative_annealing;
 mod normal_annealer;
@@ -104,6 +105,12 @@ fn main() -> anyhow::Result<()> {
             threshold,
             &path,
         ),
+        Commands::Ils {
+            n_spec,
+            no_improve_limit,
+            thread_count: parallel_count,
+            path,
+        } => ils::iterative_local_search(n_spec.0, no_improve_limit, parallel_count, &path),
         Commands::Debug => debug::run_debug(),
     }
 }
@@ -299,6 +306,31 @@ enum Commands {
             help = "初期解作成後にベスト解の何倍までならビームサーチに移行するか"
         )]
         threshold: f64,
+        #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
+        path: String,
+    },
+    #[command(about = "ファイルの内容を初期解とし、反復局所探索法を実行する。")]
+    Ils {
+        #[arg(
+            short = 'N',
+            value_name = "SPEC",
+            value_parser = parse_n_spec,
+            help = "最適化するnの集合（例: -N 10,12,20..30,40..=50）。"
+        )]
+        n_spec: Nspec,
+        #[arg(
+            short = 'l',
+            long = "limit",
+            default_value_t = 50,
+            help = "改善しなかったときに打ち切るまでの反復回数"
+        )]
+        no_improve_limit: usize,
+        #[arg(
+            short = 't',
+            long,
+            help = "並列実行するスレッド数（未指定時は自動設定）"
+        )]
+        thread_count: Option<usize>,
         #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },

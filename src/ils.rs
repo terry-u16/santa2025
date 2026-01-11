@@ -1,0 +1,255 @@
+use crate::{
+    common::util::ChangeMinMax,
+    io::{self, Candidate, DATETIME_FORMAT, Message},
+    normal_annealer,
+    tree::{Tree, TreeSet},
+};
+use anyhow::Context as _;
+use owo_colors::OwoColorize;
+use rand::{SeedableRng, seq::SliceRandom as _};
+use rand_pcg::Pcg64Dxsm;
+use std::fmt::Write as _;
+use std::{collections::VecDeque, sync::mpsc::Sender};
+
+pub fn iterative_local_search(
+    n_spec: Vec<usize>,
+    no_improve_limit: usize,
+    thread_count: Option<usize>,
+    path: &str,
+) -> anyhow::Result<()> {
+    let datetime = time::OffsetDateTime::now_local()
+        .unwrap()
+        .format(DATETIME_FORMAT)
+        .unwrap();
+
+    let loaded_trees = io::load(path).context("Failed to load trees")?;
+    let updater = io::SolutionUpdater::new(path)?;
+    let sender = updater.sender();
+    println!("[{}] Start solving...", datetime);
+
+    let thread_count = thread_count.unwrap_or(num_cpus::get());
+    let cases = generate_cases(&n_spec, thread_count);
+    println!("Starting ILS with {} parallel jobs.", thread_count);
+    println!("Cases to be processed: {:?}", cases);
+
+    if cases.len() > num_cpus::get() {
+        let message = format!(
+            "Warning: The number of jobs ({}) exceeds the number of logical CPUs ({}). Performance may degrade due to context switching.",
+            cases.len(),
+            num_cpus::get()
+        );
+        println!("{}", message.yellow().bold());
+    }
+
+    let mut handles = vec![];
+
+    for n in cases {
+        let init_trees = loaded_trees[n - 1].clone();
+        let sender = sender.clone();
+        let handle = std::thread::spawn(move || {
+            ils_main(init_trees, no_improve_limit, sender).unwrap();
+        });
+        handles.push(handle);
+    }
+
+    for handle in handles {
+        handle.join().expect("worker thread panicked");
+    }
+
+    Ok(())
+}
+
+fn ils_main(
+    init_trees: Vec<Tree>,
+    no_improve_limit: usize,
+    sender: Sender<Message>,
+) -> anyhow::Result<()> {
+    let mut best_score = normal_annealer::single::calc_actual_score(&init_trees);
+    let init_score = best_score;
+    let mut score_queue = VecDeque::new();
+    let mut score_ellipsis = false;
+    let mut rng = Pcg64Dxsm::from_os_rng();
+    let mut trees = TreeSet::new(init_trees);
+    let n = trees.len();
+
+    loop {
+        // kickを実行
+        let mut current_trees = loop {
+            match normal_annealer::loose_and_tighten::run(trees.trees(), 1e-3, 1e-6, 1.0, &mut rng)
+            {
+                Ok(kicked_trees) => {
+                    if !trees.is_within_default_bottleneck_threshold(&kicked_trees, true) {
+                        break kicked_trees;
+                    }
+                }
+                Err(_) => continue,
+            }
+        };
+        let mut not_improved_count = 0;
+        let mut current_score = normal_annealer::single::calc_actual_score(&current_trees);
+
+        // 局所探索
+        loop {
+            // 局所探索中の焼きなましの実行時間は短めにしている
+            let Ok(new_trees) =
+                normal_annealer::loose_and_tighten::run(&current_trees, 1e-3, 1e-6, 0.2, &mut rng)
+            else {
+                continue;
+            };
+
+            let new_score = normal_annealer::single::calc_actual_score(&new_trees);
+
+            if current_score.change_min(new_score) {
+                current_trees = new_trees;
+                current_score = new_score;
+                not_improved_count = 0;
+            } else {
+                not_improved_count += 1;
+
+                if not_improved_count >= no_improve_limit {
+                    break;
+                }
+            }
+        }
+
+        // ベスト更新の確認
+        let has_improved_score = best_score > current_score;
+        if has_improved_score {
+            best_score = current_score;
+            sender
+                .send(Message::Update(Candidate::new(n, current_trees.clone())))
+                .unwrap();
+        }
+
+        score_queue.push_back(current_score);
+        trees = TreeSet::new(current_trees);
+
+        const SCORE_HISTORY_LEN: usize = 5;
+
+        if score_queue.len() > SCORE_HISTORY_LEN {
+            score_queue.pop_front();
+            score_ellipsis = true;
+        }
+
+        print_score(
+            init_score,
+            &score_queue,
+            score_ellipsis,
+            n,
+            current_score,
+            has_improved_score,
+        );
+    }
+}
+
+fn generate_cases(n_spec: &[usize], parallel_count: usize) -> Vec<usize> {
+    let mut cases = n_spec.to_vec();
+    let mut rng = Pcg64Dxsm::from_os_rng();
+
+    while cases.len() < parallel_count {
+        let mut n_spec = n_spec.to_vec();
+        n_spec.shuffle(&mut rng);
+
+        for &n in &n_spec {
+            if cases.len() >= parallel_count {
+                break;
+            }
+
+            cases.push(n);
+        }
+    }
+
+    cases.sort_unstable();
+    cases
+}
+
+fn print_score(
+    init_score: f64,
+    score_queue: &VecDeque<f64>,
+    score_ellipsis: bool,
+    n: usize,
+    current_score: f64,
+    has_improved_score: bool,
+) {
+    // スコア表示
+    let mut output = String::new();
+    push_str(
+        &mut output,
+        &format!("N={: >3} | {}", n, format_score(init_score)),
+        Rgb::WHITE,
+    );
+
+    if score_ellipsis {
+        push_str(&mut output, " -> ......", Rgb::WHITE);
+    }
+
+    let queue_len = score_queue.len();
+    for &score in score_queue.iter().take(queue_len - 1) {
+        let color = get_color(score, init_score);
+        push_str(&mut output, " -> ", Rgb::WHITE);
+        push_str(&mut output, &format_score(score), color);
+    }
+
+    if has_improved_score {
+        push_str(&mut output, " -> ", Rgb::WHITE);
+        write!(&mut output, "{}", format_score(current_score).green()).unwrap();
+    } else {
+        let color = get_color(current_score, init_score);
+        push_str(&mut output, " -> ", Rgb::WHITE);
+        push_str(&mut output, &format_score(current_score), color);
+    }
+
+    println!("{}", output);
+}
+
+fn push_str(s: &mut String, text: &str, color: Rgb) {
+    write!(s, "{}", text.truecolor(color.r, color.g, color.b)).unwrap();
+}
+
+fn get_color(score: f64, init_score: f64) -> Rgb {
+    if score >= init_score {
+        let delta = score - init_score;
+        let t = (delta / 3e-2).sqrt().min(1.0);
+        Rgb::WHITE.lerp(&Rgb::RED, t)
+    } else {
+        let delta = init_score - score;
+        let t = (delta / 1e-3).sqrt().min(1.0);
+        Rgb::WHITE.lerp(&Rgb::BLUE, t)
+    }
+}
+
+fn format_score(score: f64) -> String {
+    let score = (score * 1e6).round() as i64;
+    format!("{}", score)
+}
+
+#[derive(Clone, Copy)]
+struct Rgb {
+    r: u8,
+    g: u8,
+    b: u8,
+}
+
+impl Rgb {
+    const WHITE: Rgb = Rgb::new(0xcc, 0xcc, 0xcc);
+    const RED: Rgb = Rgb::new(0xf1, 0x4c, 0x4c);
+    const BLUE: Rgb = Rgb::new(0x3b, 0x8e, 0xea);
+
+    const fn new(r: u8, g: u8, b: u8) -> Self {
+        Self { r, g, b }
+    }
+
+    const fn lerp(&self, other: &Rgb, t: f64) -> Rgb {
+        Rgb::new(
+            Rgb::lerp_u8(self.r, other.r, t),
+            Rgb::lerp_u8(self.g, other.g, t),
+            Rgb::lerp_u8(self.b, other.b, t),
+        )
+    }
+
+    const fn lerp_u8(a: u8, b: u8, t: f64) -> u8 {
+        (a as f64 + (b as f64 - a as f64) * t)
+            .round()
+            .clamp(0.0, 255.0) as u8
+    }
+}
