@@ -14,7 +14,10 @@ mod symmetric_tessellation;
 mod tile_pattern;
 mod tree;
 
+use anyhow::Context as _;
 use clap::{Parser as _, Subcommand};
+use itertools::Itertools;
+use std::collections::BTreeSet;
 
 use crate::io::SUBMISSION_PATH;
 
@@ -81,7 +84,7 @@ fn main() -> anyhow::Result<()> {
             neigh_count,
             generate_tile_pattern,
             cross_size,
-            n_spec,
+            n_spec.map(|spec| spec.0),
             &path,
         ),
         Commands::OneSide {
@@ -253,9 +256,10 @@ enum Commands {
         #[arg(
             short = 'N',
             value_name = "SPEC",
+            value_parser = parse_n_spec,
             help = "最適化するnの集合（例: -N 10,12,20..30,40..=50）。未指定時は4..=200"
         )]
-        n_spec: Option<String>,
+        n_spec: Option<Nspec>,
         #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
@@ -300,4 +304,80 @@ enum Commands {
     },
     #[command(about = "デバッグ一時実行用コマンド")]
     Debug,
+}
+
+// ClapはVec<T>を「複数回指定」と解釈するため、-Nを1回指定として扱う目的でラップしている。
+#[derive(Clone)]
+struct Nspec(Vec<usize>);
+
+fn parse_n_spec(spec: &str) -> std::result::Result<Nspec, String> {
+    let spec = spec.trim();
+    if spec.is_empty() {
+        return Err("'-N' の指定が空です".to_string());
+    }
+
+    let mut set = BTreeSet::new();
+
+    for raw in spec.split(',') {
+        let token = raw.trim();
+        if token.is_empty() {
+            return Err("'-N' の指定に空要素があります".to_string());
+        }
+
+        if let Some((start_str, rest)) = token.split_once("..") {
+            let start = parse_n_value(start_str)?;
+            let is_inclusive = rest.starts_with('=');
+            let end_str = rest.strip_prefix('=').unwrap_or(rest);
+            let end = parse_n_value(end_str)?;
+
+            if is_inclusive {
+                if start > end {
+                    return Err(format!(
+                        "'-N' の範囲指定が不正です: {} ({} > {})",
+                        token, start, end
+                    ));
+                }
+                for n in start..=end {
+                    set.insert(n);
+                }
+            } else {
+                if start >= end {
+                    return Err(format!(
+                        "'-N' の範囲指定が不正です: {} ({} >= {})",
+                        token, start, end
+                    ));
+                }
+                for n in start..end {
+                    set.insert(n);
+                }
+            }
+        } else {
+            let n = parse_n_value(token)?;
+            set.insert(n);
+        }
+    }
+
+    if set.is_empty() {
+        return Err("'-N' の結果が空です".to_string());
+    }
+
+    Ok(Nspec(set.into_iter().collect_vec()))
+}
+
+fn parse_n_value(value: &str) -> std::result::Result<usize, String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Err("'-N' の値が空です".to_string());
+    }
+    let n: usize = trimmed
+        .parse()
+        .with_context(|| format!("'-N' の値を整数として解釈できません: {}", trimmed))
+        .map_err(|err| err.to_string())?;
+    if !(1..=200).contains(&n) {
+        return Err(format!(
+            "'-N' の値は1..=200の範囲で指定してください（指定: {}）",
+            n
+        ));
+    }
+    Ok(n)
 }
