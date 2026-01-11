@@ -8,6 +8,7 @@ use owo_colors::OwoColorize as _;
 use rand::SeedableRng as _;
 use rand_pcg::Pcg64Dxsm;
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
+use std::sync::Arc;
 
 pub fn run_beam(
     trees: Vec<Vec<Tree>>,
@@ -16,9 +17,13 @@ pub fn run_beam(
     beam_width: usize,
     beam_depth: usize,
     neigh_count: usize,
+    cross_options: Option<CrossSizeOptions>,
 ) -> Vec<Tree> {
     let n = trees[0].len();
     eprintln!("[Solving for n = {}]", n);
+
+    let cross_patterns = prepare_cross_patterns(n, &cross_options);
+    let show_origin = cross_options.is_some();
 
     let mut beam = trees
         .into_iter()
@@ -28,22 +33,64 @@ pub fn run_beam(
     beam = dedup_nodes(beam, beam_width);
 
     let mut best_node = beam[0].clone();
-    show_scores(0, &beam);
+    show_scores(0, &beam, show_origin);
 
     for turn in 1..=beam_depth {
         let neigh_count = neigh_count * beam_width / beam.len();
 
-        let next_beam = beam
-            .iter()
-            .flat_map(|node| (0..neigh_count).map(move |_| node))
-            .rev() // 良さげなノードを並列スレッド数が少ない状態で処理できると嬉しい
-            .collect_vec()
+        let use_cross = turn == 1 && !cross_patterns.is_empty();
+        let cross_per_node = if use_cross { neigh_count / 2 } else { 0 };
+        let normal_per_node = neigh_count - cross_per_node;
+
+        let mut tasks: Vec<BeamTask<'_>> = Vec::with_capacity(beam.len() * neigh_count);
+
+        for node in beam.iter() {
+            for _ in 0..normal_per_node {
+                tasks.push(BeamTask::Normal(node));
+            }
+        }
+
+        if cross_per_node > 0 {
+            let cross_total = beam.len() * cross_per_node;
+            let counts = split_counts(cross_total, cross_patterns.len());
+
+            for (pattern, count) in cross_patterns.iter().cloned().zip(counts) {
+                for _ in 0..count {
+                    tasks.push(BeamTask::Cross(pattern.clone()));
+                }
+            }
+        }
+
+        tasks.reverse(); // 良さげなノードを並列スレッド数が少ない状態で処理できると嬉しい
+
+        let next_beam = tasks
             .into_par_iter()
-            .map(|node| {
+            .map(|task| {
                 let mut rng = Pcg64Dxsm::from_os_rng();
-                loose_and_tighten::run(&node.trees, high_temp, low_temp, &mut rng)
+
+                match task {
+                    BeamTask::Normal(node) => {
+                        loose_and_tighten::run(&node.trees, high_temp, low_temp, &mut rng)
+                            .ok()
+                            .map(|trees| {
+                                BeamNode::new_with_origin(
+                                    trees,
+                                    node.score_history.clone(),
+                                    node.origin,
+                                )
+                            })
+                    }
+                    BeamTask::Cross(pattern) => loose_and_tighten::run_with_counts(
+                        pattern.base.as_slice(),
+                        high_temp,
+                        low_temp,
+                        pattern.remove_count,
+                        pattern.add_count,
+                        &mut rng,
+                    )
                     .ok()
-                    .map(|trees| BeamNode::new(trees, node.score_history.clone()))
+                    .map(|trees| BeamNode::new_with_origin(trees, vec![], pattern.origin)),
+                }
             })
             .flatten()
             .collect::<Vec<_>>();
@@ -55,7 +102,7 @@ pub fn run_beam(
         // 重複除去
         beam = dedup_nodes(beam, beam_width);
 
-        show_scores(turn, &beam);
+        show_scores(turn, &beam, show_origin);
 
         if beam[0].score < best_node.score {
             best_node = beam[0].clone();
@@ -70,6 +117,109 @@ pub fn run_beam(
     eprintln!("{}", format!("best history: {}", history).yellow());
 
     best_node.trees.clone()
+}
+
+#[derive(Clone)]
+struct CrossPattern {
+    base: Arc<Vec<Tree>>,
+    remove_count: usize,
+    add_count: usize,
+    origin: Origin,
+}
+
+enum BeamTask<'a> {
+    Normal(&'a BeamNode),
+    Cross(CrossPattern),
+}
+
+pub struct CrossSizeOptions {
+    lower_seed: Option<Vec<Tree>>,
+    upper_seed: Option<Vec<Tree>>,
+}
+
+impl CrossSizeOptions {
+    pub fn new(lower_seed: Option<Vec<Tree>>, upper_seed: Option<Vec<Tree>>) -> Self {
+        Self {
+            lower_seed,
+            upper_seed,
+        }
+    }
+}
+
+fn prepare_cross_patterns(n: usize, options: &Option<CrossSizeOptions>) -> Vec<CrossPattern> {
+    let Some(options) = options else {
+        return vec![];
+    };
+
+    if n < 3 {
+        return vec![];
+    }
+
+    let mut patterns = Vec::new();
+
+    if let Some(lower) = options.lower_seed.clone() {
+        if lower.len() + 1 == n {
+            if lower.len() >= 3 {
+                let base = Arc::new(lower);
+                patterns.push(CrossPattern {
+                    base,
+                    remove_count: 1,
+                    add_count: 2,
+                    origin: Origin::FromMinus1,
+                });
+            } else {
+                eprintln!(
+                    "[beam] cross-size lower seed too small (got {})",
+                    lower.len()
+                );
+            }
+        } else {
+            eprintln!(
+                "[beam] cross-size lower seed length mismatch (expected {}, got {})",
+                n.saturating_sub(1),
+                lower.len()
+            );
+        }
+    }
+
+    if let Some(upper) = options.upper_seed.clone() {
+        if upper.len() == n + 1 {
+            let base = Arc::new(upper);
+            patterns.push(CrossPattern {
+                base: base.clone(),
+                remove_count: 2,
+                add_count: 1,
+                origin: Origin::FromPlus1,
+            });
+            patterns.push(CrossPattern {
+                base,
+                remove_count: 3,
+                add_count: 2,
+                origin: Origin::FromPlus1,
+            });
+        } else {
+            eprintln!(
+                "[beam] cross-size upper seed length mismatch (expected {}, got {})",
+                n + 1,
+                upper.len()
+            );
+        }
+    }
+
+    patterns
+}
+
+fn split_counts(total: usize, parts: usize) -> Vec<usize> {
+    if parts == 0 {
+        return vec![];
+    }
+
+    let base = total / parts;
+    let remainder = total % parts;
+
+    (0..parts)
+        .map(|i| base + if i < remainder { 1 } else { 0 })
+        .collect()
 }
 
 /// ノードの重複除去を行う
@@ -98,12 +248,32 @@ fn dedup_nodes(nodes: Vec<BeamNode>, beam_width: usize) -> Vec<BeamNode> {
     result
 }
 
-fn show_scores(turn: usize, beam: &Vec<BeamNode>) {
+fn show_scores(turn: usize, beam: &Vec<BeamNode>, show_origin: bool) {
     let output = beam
         .iter()
-        .map(|node| format!("{}", (node.score * 1e6).round() as i64))
+        .map(|node| format_score(node, show_origin))
         .join(", ");
     eprintln!("turn {}: {}", turn, output);
+}
+
+fn format_score(node: &BeamNode, show_origin: bool) -> String {
+    let score = (node.score * 1e6).round() as i64;
+    if !show_origin {
+        return format!("{}", score);
+    }
+
+    match node.origin {
+        Origin::Normal => format!("{}", score),
+        Origin::FromMinus1 => format!("{}[-1]", score),
+        Origin::FromPlus1 => format!("{}[+1]", score),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Origin {
+    Normal,
+    FromMinus1,
+    FromPlus1,
 }
 
 #[derive(Debug, Clone)]
@@ -111,10 +281,15 @@ struct BeamNode {
     trees: Vec<Tree>,
     score: f64,
     score_history: Vec<f64>,
+    origin: Origin,
 }
 
 impl BeamNode {
-    fn new(trees: Vec<Tree>, mut score_history: Vec<f64>) -> Self {
+    fn new(trees: Vec<Tree>, score_history: Vec<f64>) -> Self {
+        Self::new_with_origin(trees, score_history, Origin::Normal)
+    }
+
+    fn new_with_origin(trees: Vec<Tree>, mut score_history: Vec<f64>, origin: Origin) -> Self {
         let score = normal_annealer::single::calc_actual_score(&trees);
         score_history.push(score);
 
@@ -122,6 +297,7 @@ impl BeamNode {
             trees,
             score,
             score_history,
+            origin,
         }
     }
 }

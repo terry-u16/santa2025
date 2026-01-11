@@ -20,6 +20,7 @@ pub fn run(
     beam_depth: usize,
     neigh_count: usize,
     generate_tile_pattern: bool,
+    cross_size: bool,
     path: &str,
 ) -> Result<()> {
     let mut rng = Pcg64Dxsm::from_os_rng();
@@ -68,6 +69,22 @@ pub fn run(
                 loaded_trees[n - 1].clone()
             };
 
+            let cross_options = if cross_size {
+                let lower_seed = if n >= 2 {
+                    Some(loaded_trees[n - 2].clone())
+                } else {
+                    None
+                };
+                let upper_seed = if n < loaded_trees.len() {
+                    Some(loaded_trees[n].clone())
+                } else {
+                    None
+                };
+                Some(beam::CrossSizeOptions::new(lower_seed, upper_seed))
+            } else {
+                None
+            };
+
             let trees = beam::run_beam(
                 vec![trees],
                 high_temp,
@@ -75,6 +92,7 @@ pub fn run(
                 beam_width,
                 beam_depth,
                 neigh_count,
+                cross_options,
             );
             let cand = io::Candidate::new(n, trees);
             sender.send(io::Message::Update(cand)).unwrap();

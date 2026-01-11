@@ -18,12 +18,31 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
     let n = trees.len();
     ensure!(n >= 3, "At least 3 trees are required");
 
+    let remove_count = rng.random_range(2..=((n + 1) / 2).min(4));
+    run_with_counts(trees, high_temp, low_temp, remove_count, remove_count, rng)
+}
+
+pub fn run_with_counts(
+    trees: &[Tree],
+    high_temp: f64,
+    low_temp: f64,
+    remove_count: usize,
+    add_count: usize,
+    rng: &mut impl Rng,
+) -> Result<Vec<Tree>> {
+    let n = trees.len();
+    ensure!(n >= 3, "At least 3 trees are required");
+    ensure!(remove_count >= 1, "remove_count must be >= 1");
+    ensure!(remove_count < n, "remove_count must be < number of trees");
+    ensure!(add_count >= 1, "add_count must be >= 1");
+
+    let target_n = n - remove_count + add_count;
+
     let square = preprocess::gen_square(trees);
     let target_point = preprocess::select_target_point(trees, &square, rng);
-    let remove_count = rng.random_range(2..=((n + 1) / 2).min(4));
     let trees_to_remove =
         preprocess::choose_trees_to_remove(trees, &target_point, remove_count, rng);
-    let square = preprocess::scale_square(n, &square, rng);
+    let square = preprocess::scale_square(n, target_n, &square, rng);
 
     let trees = loose::run(
         &trees,
@@ -34,7 +53,7 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
         low_temp,
         rng,
     );
-    let trees = place_trees::place_trees(trees.clone(), target_point, &square, remove_count, rng)?;
+    let trees = place_trees::place_trees(trees.clone(), target_point, &square, add_count, rng)?;
 
     let n = trees.len();
     let env = normal_annealer::single::Env::new(n, high_temp, low_temp);
