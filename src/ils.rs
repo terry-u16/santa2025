@@ -15,6 +15,7 @@ pub fn iterative_local_search(
     n_spec: Vec<usize>,
     no_improve_limit: usize,
     thread_count: Option<usize>,
+    ils_temperature: f64,
     path: &str,
 ) -> anyhow::Result<()> {
     let datetime = time::OffsetDateTime::now_local()
@@ -47,7 +48,7 @@ pub fn iterative_local_search(
         let init_trees = loaded_trees[n - 1].clone();
         let sender = sender.clone();
         let handle = std::thread::spawn(move || {
-            ils_main(init_trees, no_improve_limit, sender).unwrap();
+            ils_main(init_trees, no_improve_limit, ils_temperature, sender).unwrap();
         });
         handles.push(handle);
     }
@@ -62,23 +63,30 @@ pub fn iterative_local_search(
 fn ils_main(
     init_trees: Vec<Tree>,
     no_improve_limit: usize,
+    ils_temperature: f64,
     sender: Sender<Message>,
 ) -> anyhow::Result<()> {
     let mut best_score = normal_annealer::single::calc_actual_score(&init_trees);
     let init_score = best_score;
+    let mut ils_score = best_score;
     let mut score_queue = VecDeque::new();
     let mut score_ellipsis = false;
     let mut rng = Pcg64Dxsm::from_os_rng();
-    let mut trees = TreeSet::new(init_trees);
-    let n = trees.len();
+    let mut ils_trees = TreeSet::new(init_trees);
+    let n = ils_trees.len();
 
     loop {
         // kickを実行
         let mut current_trees = loop {
-            match normal_annealer::loose_and_tighten::run(trees.trees(), 1e-3, 1e-6, 1.0, &mut rng)
-            {
+            match normal_annealer::loose_and_tighten::run(
+                ils_trees.trees(),
+                1e-3,
+                1e-6,
+                1.0,
+                &mut rng,
+            ) {
                 Ok(kicked_trees) => {
-                    if !trees.is_within_default_bottleneck_threshold(&kicked_trees, true) {
+                    if !ils_trees.is_within_default_bottleneck_threshold(&kicked_trees, true) {
                         break kicked_trees;
                     }
                 }
@@ -136,23 +144,18 @@ fn ils_main(
         }
 
         // ベスト更新の確認
-        let has_improved_score = best_score > current_score;
-        if has_improved_score {
+        let updated_best_score = best_score > current_score;
+        if updated_best_score {
             best_score = current_score;
             sender
                 .send(Message::Update(Candidate::new(n, current_trees.clone())))
                 .unwrap();
         }
 
-        score_queue.push_back(current_score);
-        trees = TreeSet::new(current_trees);
-
-        const SCORE_HISTORY_LEN: usize = 5;
-
-        if score_queue.len() > SCORE_HISTORY_LEN {
-            score_queue.pop_front();
-            score_ellipsis = true;
-        }
+        // ILSの受理判定（焼きなまし的に行う）
+        let score_diff = current_score - ils_score;
+        let accepted =
+            score_diff <= 0.0 || rng.random_bool(f64::exp(-score_diff / ils_temperature));
 
         print_score(
             init_score,
@@ -160,8 +163,22 @@ fn ils_main(
             score_ellipsis,
             n,
             current_score,
-            has_improved_score,
+            updated_best_score,
+            accepted,
         );
+
+        if accepted {
+            ils_score = current_score;
+            ils_trees = TreeSet::new(current_trees);
+
+            const SCORE_HISTORY_LEN: usize = 4;
+            score_queue.push_back(current_score);
+
+            if score_queue.len() > SCORE_HISTORY_LEN {
+                score_queue.pop_front();
+                score_ellipsis = true;
+            }
+        }
     }
 }
 
@@ -192,7 +209,8 @@ fn print_score(
     score_ellipsis: bool,
     n: usize,
     current_score: f64,
-    has_improved_score: bool,
+    updated_best_score: bool,
+    accepted: bool,
 ) {
     // スコア表示
     let mut output = String::new();
@@ -206,20 +224,30 @@ fn print_score(
         push_str(&mut output, " -> ......", Rgb::WHITE);
     }
 
-    let queue_len = score_queue.len();
-    for &score in score_queue.iter().take(queue_len - 1) {
+    for &score in score_queue.iter() {
         let color = get_color(score, init_score);
         push_str(&mut output, " -> ", Rgb::WHITE);
         push_str(&mut output, &format_score(score), color);
     }
 
-    if has_improved_score {
+    if updated_best_score {
         push_str(&mut output, " -> ", Rgb::WHITE);
-        write!(&mut output, "{}", format_score(current_score).green()).unwrap();
+        write!(
+            &mut output,
+            "{}",
+            format!("{} [Updated!]", format_score(current_score)).green()
+        )
+        .unwrap();
     } else {
         let color = get_color(current_score, init_score);
         push_str(&mut output, " -> ", Rgb::WHITE);
         push_str(&mut output, &format_score(current_score), color);
+
+        if accepted {
+            push_str(&mut output, " [Accepted]", Rgb::BLUE);
+        } else {
+            push_str(&mut output, " [Rejected]", Rgb::RED);
+        }
     }
 
     println!("{}", output);

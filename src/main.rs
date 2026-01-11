@@ -108,9 +108,16 @@ fn main() -> anyhow::Result<()> {
         Commands::Ils {
             n_spec,
             no_improve_limit,
-            thread_count: parallel_count,
+            parallel_count,
+            ils_temperature,
             path,
-        } => ils::iterative_local_search(n_spec.0, no_improve_limit, parallel_count, &path),
+        } => ils::iterative_local_search(
+            n_spec.0,
+            no_improve_limit,
+            parallel_count,
+            ils_temperature,
+            &path,
+        ),
         Commands::Debug => debug::run_debug(),
     }
 }
@@ -326,12 +333,19 @@ enum Commands {
         )]
         no_improve_limit: usize,
         #[arg(
+            short = 'p',
+            long,
+            help = "並列実行するスレッド数（未指定時は論理CPU数）"
+        )]
+        parallel_count: Option<usize>,
+        #[arg(
             short = 't',
             long,
-            help = "並列実行するスレッド数（未指定時は自動設定）"
+            help = "ILSの受理判定に用いる温度パラメータ",
+            default_value = "1e-3"
         )]
-        thread_count: Option<usize>,
-        #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
+        ils_temperature: f64,
+        #[arg(long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
     #[command(about = "デバッグ一時実行用コマンド")]
