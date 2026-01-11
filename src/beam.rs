@@ -185,7 +185,7 @@ fn prepare_cross_patterns(n: usize, options: &Option<CrossSizeOptions>) -> Vec<C
         if upper.len() == n + 1 {
             let base = Arc::new(upper);
             patterns.push(CrossPattern {
-                base: Arc::clone(&base),
+                base: base.clone(),
                 remove_count: 2,
                 add_count: 1,
                 origin: Origin::FromPlus1,
