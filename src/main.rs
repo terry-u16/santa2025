@@ -318,7 +318,7 @@ enum Commands {
         #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
-    #[command(about = "ファイルの内容を初期解とし、反復局所探索法を実行する。")]
+    #[command(about = "ファイルの内容を初期解とし、反復局所探索法的な定温kick焼きなましを実行する。")]
     Ils {
         #[arg(
             short = 'N',
