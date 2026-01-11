@@ -14,7 +14,13 @@ use anyhow::{Result, ensure};
 use rand::Rng;
 use std::{f64::consts::PI, time::Duration};
 
-pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) -> Result<Vec<Tree>> {
+pub fn run(
+    trees: &[Tree],
+    high_temp: f64,
+    low_temp: f64,
+    duration_mul: f64,
+    rng: &mut impl Rng,
+) -> Result<Vec<Tree>> {
     let n = trees.len();
     ensure!(n >= 6, "At least 6 trees are required");
     ensure!(n % 2 == 0, "Number of trees must be even");
@@ -45,6 +51,7 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
         trees_to_remove,
         high_temp,
         low_temp,
+        duration_mul,
         rng,
     );
 
@@ -64,7 +71,7 @@ pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) ->
             state,
             env.start_temp,
             env.end_temp,
-            Duration::from_millis(n as u64 * 100),
+            Duration::from_millis((n as f64 * 100.0 * duration_mul) as u64),
             rng.random(),
         );
 

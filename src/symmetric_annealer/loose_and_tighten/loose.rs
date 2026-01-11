@@ -20,6 +20,7 @@ pub(super) fn run(
     trees_to_remove: Vec<usize>,
     high_temp: f64,
     low_temp: f64,
+    duration_mul: f64,
     rng: &mut impl Rng,
 ) -> Vec<Tree> {
     let temp0 = high_temp * 1e1;
@@ -38,7 +39,7 @@ pub(super) fn run(
         state,
         env.start_temp,
         env.end_temp,
-        std::time::Duration::from_millis(env.n as u64 * 5),
+        std::time::Duration::from_millis((env.n as f64 * 5.0 * duration_mul) as u64),
         rng.random(),
     );
 
