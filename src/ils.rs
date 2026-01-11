@@ -299,12 +299,14 @@ fn print_score(
         push_str(&mut output, " -> ", Rgb::WHITE);
         push_str(&mut output, &format_score(current_score), color);
 
-        if should_reset {
-            write!(&mut output, "{}", " [Reset]".yellow().bold()).unwrap();
-        } else if accepted {
+        if accepted {
             push_str(&mut output, " [Accepted]", Rgb::BLUE);
         } else {
             push_str(&mut output, " [Rejected]", Rgb::RED);
+        }
+
+        if should_reset {
+            write!(&mut output, "{}", "[Reset]".yellow().bold()).unwrap();
         }
     }
 
