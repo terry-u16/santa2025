@@ -300,7 +300,7 @@ fn print_score(
         push_str(&mut output, &format_score(current_score), color);
 
         if should_reset {
-            println!("{}", " [Reset]".yellow().bold());
+            write!(&mut output, "{}", " [Reset]".yellow().bold()).unwrap();
         } else if accepted {
             push_str(&mut output, " [Accepted]", Rgb::BLUE);
         } else {
