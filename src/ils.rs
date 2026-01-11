@@ -316,7 +316,7 @@ fn get_color(score: f64, init_score: f64) -> Rgb {
         Rgb::WHITE.lerp(&Rgb::RED, t)
     } else {
         let delta = init_score - score;
-        let t = (delta / 1e-3).sqrt().min(1.0);
+        let t = (delta / 3e-3).sqrt().min(1.0);
         Rgb::WHITE.lerp(&Rgb::BLUE, t)
     }
 }
