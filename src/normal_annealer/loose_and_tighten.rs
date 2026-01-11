@@ -42,7 +42,7 @@ pub fn run_with_counts(
     let target_point = preprocess::select_target_point(trees, &square, rng);
     let trees_to_remove =
         preprocess::choose_trees_to_remove(trees, &target_point, remove_count, rng);
-    let square = preprocess::scale_square(target_n, &square, rng);
+    let square = preprocess::scale_square(n, target_n, &square, rng);
 
     let trees = loose::run(
         &trees,

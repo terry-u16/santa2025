@@ -31,19 +31,29 @@ pub(super) fn gen_square(trees: &[Tree]) -> Square {
     Square::new(Vec2::new(center_x, center_y), l0)
 }
 
-pub(super) fn scale_square(n: usize, square: &Square, rng: &mut impl Rng) -> Square {
+pub(super) fn scale_square(
+    original_n: usize,
+    target_n: usize,
+    square: &Square,
+    rng: &mut impl Rng,
+) -> Square {
     // TODO: パラメータ調整
-    let scale = if n <= 15 {
+    let mergin_scale = if target_n <= 15 {
         rng.random_range(1.05f64..1.1)
-    } else if n <= 30 {
+    } else if target_n <= 30 {
         rng.random_range(1.03f64..1.06)
-    } else if n <= 60 {
+    } else if target_n <= 60 {
         rng.random_range(1.02f64..1.04)
-    } else if n <= 150 {
+    } else if target_n <= 150 {
         rng.random_range(1.015f64..1.03)
     } else {
         rng.random_range(1.01f64..1.025)
     };
+
+    // Nが変わる場合はその分も調整する
+    // ただし元の正方形より小さく設定すると壊れるので注意
+    let n_scale = (target_n as f64 / original_n as f64).sqrt();
+    let scale = (mergin_scale * n_scale).max(1.0);
 
     square.scale(scale)
 }
