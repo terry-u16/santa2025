@@ -71,6 +71,7 @@ fn main() -> anyhow::Result<()> {
             neigh_count,
             generate_tile_pattern,
             cross_size,
+            n_spec,
             path,
         } => beam_loose_and_tighten::run(
             high_temp,
@@ -80,6 +81,7 @@ fn main() -> anyhow::Result<()> {
             neigh_count,
             generate_tile_pattern,
             cross_size,
+            n_spec,
             &path,
         ),
         Commands::OneSide {
@@ -248,6 +250,12 @@ enum Commands {
             help = "step 0→1 の近傍の半分を n±1 の解から生成する"
         )]
         cross_size: bool,
+        #[arg(
+            short = 'N',
+            value_name = "SPEC",
+            help = "最適化するnの集合（例: -N 10,12,20..30,40..=50）。未指定時は4..=200"
+        )]
+        n_spec: Option<String>,
         #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
