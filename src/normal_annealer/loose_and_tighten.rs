@@ -14,18 +14,33 @@ use anyhow::{Result, ensure};
 use rand::Rng;
 use std::time::Duration;
 
-pub fn run(trees: &[Tree], high_temp: f64, low_temp: f64, rng: &mut impl Rng) -> Result<Vec<Tree>> {
+pub fn run(
+    trees: &[Tree],
+    high_temp: f64,
+    low_temp: f64,
+    duration_mul: f64,
+    rng: &mut impl Rng,
+) -> Result<Vec<Tree>> {
     let n = trees.len();
     ensure!(n >= 3, "At least 3 trees are required");
 
     let remove_count = rng.random_range(2..=((n + 1) / 2).min(4));
-    run_with_counts(trees, high_temp, low_temp, remove_count, remove_count, rng)
+    run_with_counts(
+        trees,
+        high_temp,
+        low_temp,
+        duration_mul,
+        remove_count,
+        remove_count,
+        rng,
+    )
 }
 
 pub fn run_with_counts(
     trees: &[Tree],
     high_temp: f64,
     low_temp: f64,
+    duration_mul: f64,
     remove_count: usize,
     add_count: usize,
     rng: &mut impl Rng,
@@ -51,6 +66,7 @@ pub fn run_with_counts(
         trees_to_remove,
         high_temp,
         low_temp,
+        duration_mul,
         rng,
     );
     let trees = place_trees::place_trees(trees.clone(), target_point, &square, add_count, rng)?;
@@ -64,7 +80,7 @@ pub fn run_with_counts(
         state,
         env.start_temp,
         env.end_temp,
-        Duration::from_millis(n as u64 * 100),
+        Duration::from_millis((n as f64 * 100.0 * duration_mul) as u64),
         rng.random(),
     );
 

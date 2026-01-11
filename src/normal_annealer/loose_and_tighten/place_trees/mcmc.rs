@@ -35,7 +35,7 @@ fn place_one_tree(
     square: &Square,
     rng: &mut impl Rng,
 ) -> Result<Tree> {
-    const MAX_TRIALS: usize = 10000;
+    const MAX_TRIALS: usize = 1000;
     const STD_DEV: f64 = 0.25;
 
     let xy_dist = rand_distr::Normal::new(0.0, STD_DEV)?;
@@ -58,8 +58,8 @@ fn place_one_tree(
 }
 
 fn sample_mcmc(trees: &TreeSet, init_tree: Tree, square: &Square, rng: &mut impl Rng) -> Vec<Tree> {
-    const SAMPLE_COUNT: usize = 2000;
-    const INTERVAL: usize = 1000;
+    const SAMPLE_COUNT: usize = 1000;
+    const INTERVAL: usize = 100;
     const SCALE: f64 = 0.03;
     let mut tree = init_tree;
     let mut iter = 0;

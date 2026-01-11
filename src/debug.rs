@@ -50,7 +50,7 @@ pub fn run_debug() -> anyhow::Result<()> {
     io::vis(&trees)?;
 
     // loose_and_tighten
-    let trees = symmetric_annealer::loose_and_tighten::run(&trees, 1e-3, 1e-6, &mut rng)?;
+    let trees = symmetric_annealer::loose_and_tighten::run(&trees, 1e-3, 1e-6, 1.0, &mut rng)?;
     io::vis(&trees)?;
 
     Ok(())

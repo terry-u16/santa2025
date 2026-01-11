@@ -127,9 +127,14 @@ fn run_beam(
             .into_par_iter()
             .map(|node| {
                 let mut rng = Pcg64Dxsm::from_os_rng();
-                let trees =
-                    symmetric_annealer::loose_and_tighten::run(&node.trees, 1e-3, 1e-6, &mut rng)
-                        .ok();
+                let trees = symmetric_annealer::loose_and_tighten::run(
+                    &node.trees,
+                    1e-3,
+                    1e-6,
+                    1.0,
+                    &mut rng,
+                )
+                .ok();
                 trees.map(|trees| BeamNode::new(trees, node.score_history.clone()))
             })
             .flatten()
