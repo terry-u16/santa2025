@@ -110,12 +110,14 @@ fn main() -> anyhow::Result<()> {
             no_improve_limit,
             parallel_count,
             ils_temperature,
+            reset_prob,
             path,
         } => ils::iterative_local_search(
             n_spec.0,
             no_improve_limit,
             parallel_count,
             ils_temperature,
+            reset_prob,
             &path,
         ),
         Commands::Debug => debug::run_debug(),
@@ -345,6 +347,13 @@ enum Commands {
             default_value = "1e-3"
         )]
         ils_temperature: f64,
+        #[arg(
+            short = 'r',
+            long,
+            help = "解が悪化し続けている際に、ベスト解に戻る確率を決めるパラメータ。悪化量Δのとき、リセット確率は reset_prob * (Δ/ils_temperature)^2 となる。",
+            default_value = "0.01"
+        )]
+        reset_prob: f64,
         #[arg(long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },

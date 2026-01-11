@@ -6,7 +6,7 @@ use crate::{
 };
 use anyhow::Context as _;
 use owo_colors::OwoColorize;
-use rand::{Rng as _, SeedableRng, seq::SliceRandom as _};
+use rand::{Rng, SeedableRng, seq::SliceRandom as _};
 use rand_pcg::Pcg64Dxsm;
 use std::fmt::Write as _;
 use std::{collections::VecDeque, sync::mpsc::Sender};
@@ -16,8 +16,11 @@ pub fn iterative_local_search(
     no_improve_limit: usize,
     thread_count: Option<usize>,
     ils_temperature: f64,
+    reset_prob: f64,
     path: &str,
 ) -> anyhow::Result<()> {
+    assert!(reset_prob >= 0.0, "reset_prob must be non-negative");
+
     let datetime = time::OffsetDateTime::now_local()
         .unwrap()
         .format(DATETIME_FORMAT)
@@ -48,7 +51,14 @@ pub fn iterative_local_search(
         let init_trees = loaded_trees[n - 1].clone();
         let sender = sender.clone();
         let handle = std::thread::spawn(move || {
-            ils_main(init_trees, no_improve_limit, ils_temperature, sender).unwrap();
+            ils_main(
+                init_trees,
+                no_improve_limit,
+                ils_temperature,
+                reset_prob,
+                sender,
+            )
+            .unwrap();
         });
         handles.push(handle);
     }
@@ -64,15 +74,17 @@ fn ils_main(
     init_trees: Vec<Tree>,
     no_improve_limit: usize,
     ils_temperature: f64,
+    reset_prob: f64,
     sender: Sender<Message>,
 ) -> anyhow::Result<()> {
     let mut best_score = normal_annealer::single::calc_actual_score(&init_trees);
+    let mut best_trees = TreeSet::new(init_trees.clone());
     let init_score = best_score;
     let mut ils_score = best_score;
     let mut score_queue = VecDeque::new();
     let mut score_ellipsis = false;
     let mut rng = Pcg64Dxsm::from_os_rng();
-    let mut ils_trees = TreeSet::new(init_trees);
+    let mut ils_trees = best_trees.clone();
     let n = ils_trees.len();
 
     loop {
@@ -147,6 +159,7 @@ fn ils_main(
         let updated_best_score = best_score > current_score;
         if updated_best_score {
             best_score = current_score;
+            best_trees = TreeSet::new(current_trees.clone());
             sender
                 .send(Message::Update(Candidate::new(n, current_trees.clone())))
                 .unwrap();
@@ -157,6 +170,16 @@ fn ils_main(
         let accepted =
             score_diff <= 0.0 || rng.random_bool(f64::exp(-score_diff / ils_temperature));
 
+        if accepted {
+            ils_score = current_score;
+            ils_trees = TreeSet::new(current_trees);
+        }
+
+        // リセット判定
+        let should_reset =
+            random_reset(ils_score, best_score, ils_temperature, reset_prob, &mut rng);
+
+        // スコア表示
         print_score(
             init_score,
             &score_queue,
@@ -165,12 +188,17 @@ fn ils_main(
             current_score,
             updated_best_score,
             accepted,
+            should_reset,
         );
 
-        if accepted {
-            ils_score = current_score;
-            ils_trees = TreeSet::new(current_trees);
-
+        // スコアキュー等の更新
+        if should_reset {
+            score_queue.clear();
+            score_queue.push_back(best_score);
+            score_ellipsis = false;
+            ils_score = best_score;
+            ils_trees = best_trees.clone();
+        } else if accepted {
             const SCORE_HISTORY_LEN: usize = 4;
             score_queue.push_back(current_score);
 
@@ -203,6 +231,25 @@ fn generate_cases(n_spec: &[usize], parallel_count: usize) -> Vec<usize> {
     cases
 }
 
+fn random_reset(
+    score: f64,
+    best_score: f64,
+    ils_temperature: f64,
+    reset_prob: f64,
+    rng: &mut impl Rng,
+) -> bool {
+    let delta_score = score - best_score;
+
+    if delta_score <= 0.0 {
+        return false;
+    }
+
+    // 悪化量Δのとき、リセット確率は reset_prob * (Δ/ils_temperature)^2 とする
+    let x = delta_score / ils_temperature;
+    let prob = reset_prob * x * x;
+    rng.random_bool(prob)
+}
+
 fn print_score(
     init_score: f64,
     score_queue: &VecDeque<f64>,
@@ -211,6 +258,7 @@ fn print_score(
     current_score: f64,
     updated_best_score: bool,
     accepted: bool,
+    should_reset: bool,
 ) {
     // スコア表示
     let mut output = String::new();
@@ -245,7 +293,9 @@ fn print_score(
         push_str(&mut output, " -> ", Rgb::WHITE);
         push_str(&mut output, &format_score(current_score), color);
 
-        if accepted {
+        if should_reset {
+            println!("{}", " [Reset]".yellow().bold());
+        } else if accepted {
             push_str(&mut output, " [Accepted]", Rgb::BLUE);
         } else {
             push_str(&mut output, " [Rejected]", Rgb::RED);
