@@ -235,7 +235,9 @@ fn print_score(
         write!(
             &mut output,
             "{}",
-            format!("{} [Updated!]", format_score(current_score)).green()
+            format!("{} [Updated!]", format_score(current_score))
+                .green()
+                .bold()
         )
         .unwrap();
     } else {
