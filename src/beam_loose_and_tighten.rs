@@ -121,13 +121,29 @@ fn parse_n_spec(spec: &Option<String>) -> Result<Vec<usize>> {
 
         if let Some((start_str, rest)) = token.split_once("..") {
             let start = parse_n_value(start_str)?;
+            let is_inclusive = rest.starts_with('=');
             let end_str = rest.strip_prefix('=').unwrap_or(rest);
             let end = parse_n_value(end_str)?;
-            if start > end {
-                bail!("'-N' の範囲指定が不正です: {} > {}", start, end);
-            }
-            for n in start..=end {
-                set.insert(n);
+
+            if is_inclusive {
+                if start > end {
+                    bail!("'-N' の範囲指定が不正です: {} ({} > {})", token, start, end);
+                }
+                for n in start..=end {
+                    set.insert(n);
+                }
+            } else {
+                if start >= end {
+                    bail!(
+                        "'-N' の範囲指定が不正です: {} ({} >= {})",
+                        token,
+                        start,
+                        end
+                    );
+                }
+                for n in start..end {
+                    set.insert(n);
+                }
             }
         } else {
             let n = parse_n_value(token)?;
