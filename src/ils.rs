@@ -29,12 +29,18 @@ pub fn iterative_local_search(
     let loaded_trees = io::load(path).context("Failed to load trees")?;
     let updater = io::SolutionUpdater::new(path)?;
     let sender = updater.sender();
-    println!("[{}] Start solving...", datetime);
+
+    println!("[{}] Starting Iterative Local Search...", datetime);
 
     let thread_count = thread_count.unwrap_or(num_cpus::get());
     let cases = generate_cases(&n_spec, thread_count);
-    println!("Starting ILS with {} parallel jobs.", thread_count);
-    println!("Cases to be processed: {:?}", cases);
+
+    println!("Parameters:");
+    println!("  No improve limit: {}", no_improve_limit);
+    println!("  ILS temperature: {}", ils_temperature);
+    println!("  Reset probability factor: {}", reset_prob);
+    println!("  Thread count: {:?}", thread_count);
+    println!("  Cases to be processed: {:?}", cases);
 
     if cases.len() > num_cpus::get() {
         let message = format!(
