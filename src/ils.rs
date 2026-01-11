@@ -18,6 +18,7 @@ pub fn iterative_local_search(
     reset_prob: f64,
     path: &str,
 ) -> anyhow::Result<()> {
+    assert!(ils_temperature > 0.0, "ils_temperature must be positive");
     assert!(reset_prob >= 0.0, "reset_prob must be non-negative");
 
     let datetime = time::OffsetDateTime::now_local()
