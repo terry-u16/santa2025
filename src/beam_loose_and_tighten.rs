@@ -21,7 +21,7 @@ pub fn run(
     neigh_count: usize,
     generate_tile_pattern: bool,
     cross_size: bool,
-    n_spec: Vec<String>,
+    n_spec: Option<String>,
     path: &str,
 ) -> Result<()> {
     let mut rng = Pcg64Dxsm::from_os_rng();
@@ -102,16 +102,11 @@ pub fn run(
     }
 }
 
-fn parse_n_spec(specs: &[String]) -> Result<Vec<usize>> {
-    if specs.len() > 1 {
-        bail!("'-N' は1回のみ指定できます（例: -N 10,12,20..=30）");
-    }
-
-    if specs.is_empty() {
+fn parse_n_spec(spec: &Option<String>) -> Result<Vec<usize>> {
+    let Some(spec) = spec else {
         return Ok((4..=200).collect());
-    }
+    };
 
-    let spec = specs[0].trim();
     if spec.is_empty() {
         bail!("'-N' の指定が空です");
     }

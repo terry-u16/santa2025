@@ -255,7 +255,7 @@ enum Commands {
             value_name = "SPEC",
             help = "最適化するnの集合（例: -N 10,12,20..=30）。未指定時は4..=200"
         )]
-        n_spec: Vec<String>,
+        n_spec: Option<String>,
         #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
