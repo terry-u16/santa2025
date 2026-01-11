@@ -14,7 +14,6 @@ use std::{collections::VecDeque, sync::mpsc::Sender};
 pub fn iterative_local_search(
     n_spec: Vec<usize>,
     no_improve_limit: usize,
-    thread_count: Option<usize>,
     ils_temperature: f64,
     reset_prob: f64,
     path: &str,
@@ -32,7 +31,7 @@ pub fn iterative_local_search(
 
     println!("[{}] Starting Iterative Local Search...", datetime);
 
-    let thread_count = thread_count.unwrap_or(num_cpus::get());
+    let thread_count = num_cpus::get();
     let cases = generate_cases(&n_spec, thread_count);
 
     println!("Parameters:");

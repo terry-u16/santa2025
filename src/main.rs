@@ -108,14 +108,12 @@ fn main() -> anyhow::Result<()> {
         Commands::Ils {
             n_spec,
             no_improve_limit,
-            parallel_count,
             ils_temperature,
             reset_prob,
             path,
         } => ils::iterative_local_search(
             n_spec.0,
             no_improve_limit,
-            parallel_count,
             ils_temperature,
             reset_prob,
             &path,
@@ -273,7 +271,7 @@ enum Commands {
             short = 'N',
             value_name = "SPEC",
             value_parser = parse_n_spec,
-            help = "最適化するnの集合（例: -N 10,12,20..30,40..=50）。未指定時は4..=200"
+            help = "最適化するnの集合（例: -N 10,12,20..30,40..=50）。L..Rは半開区間[L, R)を、L..=Rは閉区間[L, R]を表す。未指定時は4..=200"
         )]
         n_spec: Option<Nspec>,
         #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
@@ -318,13 +316,15 @@ enum Commands {
         #[arg(short, long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
-    #[command(about = "ファイルの内容を初期解とし、反復局所探索法的な定温kick焼きなましを実行する。")]
+    #[command(
+        about = "ファイルの内容を初期解とし、反復局所探索法的な定温kick焼きなましを実行する。"
+    )]
     Ils {
         #[arg(
             short = 'N',
             value_name = "SPEC",
             value_parser = parse_n_spec,
-            help = "最適化するnの集合（例: -N 10,12,20..30,40..=50）。"
+            help = "最適化するnの集合（例: -N 10,12,20..30,40..=50）。L..Rは半開区間[L, R)を、L..=Rは閉区間[L, R]を表す。max(|N|, CPUスレッド数) 個のILSジョブが走るため、CPUのスレッド数を超えないようにすること。"
         )]
         n_spec: Nspec,
         #[arg(
@@ -335,14 +335,8 @@ enum Commands {
         )]
         no_improve_limit: usize,
         #[arg(
-            short = 'p',
-            long,
-            help = "並列実行するスレッド数（未指定時は論理CPU数）"
-        )]
-        parallel_count: Option<usize>,
-        #[arg(
             short = 't',
-            long,
+            long = "temperature",
             help = "ILSの受理判定に用いる温度パラメータ",
             default_value = "1e-3"
         )]
@@ -354,7 +348,7 @@ enum Commands {
             default_value = "0.01"
         )]
         reset_prob: f64,
-        #[arg(long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
+        #[arg(short = 'p', long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },
     #[command(about = "デバッグ一時実行用コマンド")]
