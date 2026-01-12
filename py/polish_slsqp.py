@@ -51,11 +51,15 @@ def signed_area(points: np.ndarray) -> float:
     return 0.5 * s
 
 
+def cross2(a: np.ndarray, b: np.ndarray) -> float:
+    return float(a[0] * b[1] - a[1] * b[0])
+
+
 def point_in_triangle(p: np.ndarray, a: np.ndarray, b: np.ndarray, c: np.ndarray) -> bool:
     eps = 1e-15
-    c0 = np.cross(b - a, p - a)
-    c1 = np.cross(c - b, p - b)
-    c2 = np.cross(a - c, p - c)
+    c0 = cross2(b - a, p - a)
+    c1 = cross2(c - b, p - b)
+    c2 = cross2(a - c, p - c)
     return (c0 >= -eps) and (c1 >= -eps) and (c2 >= -eps)
 
 
@@ -86,7 +90,7 @@ def triangulate_polygon(points: np.ndarray) -> list[tuple[int, int, int]]:
             c = points[i2]
 
             # convex ear in CCW polygon: cross((b-a),(c-b)) > 0
-            if float(np.cross(b - a, c - b)) <= eps:
+            if cross2(b - a, c - b) <= eps:
                 continue
 
             any_inside = False
