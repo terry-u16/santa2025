@@ -39,7 +39,7 @@ pub fn iterative_local_search(
     println!("  Cases to be processed: {:?}", cases);
     cooler.show_params();
 
-    if cases.len() > num_cpus::get() {
+    if cases.len() > thread_count {
         let message = format!(
             "Warning: The number of jobs ({}) exceeds the number of logical CPUs ({}). Performance may degrade due to context switching.",
             cases.len(),
@@ -116,7 +116,7 @@ impl Cooler {
         ils_score: f64,
         best_score: f64,
         iteration: usize,
-        rng: &mut Pcg64Dxsm,
+        rng: &mut impl Rng,
     ) -> bool {
         match self {
             Cooler::Constant(c) => c.shold_reset(ils_score, best_score, iteration, rng),
@@ -157,7 +157,7 @@ impl ConstantCooler {
         ils_score: f64,
         best_score: f64,
         _iteration: usize,
-        rng: &mut Pcg64Dxsm,
+        rng: &mut impl Rng,
     ) -> bool {
         let delta_score = ils_score - best_score;
 
@@ -216,7 +216,7 @@ impl ExponentialCooler {
         _ils_score: f64,
         _best_score: f64,
         iteration: usize,
-        _rng: &mut Pcg64Dxsm,
+        _rng: &mut impl Rng,
     ) -> bool {
         self.reset_solution && ((iteration + 1) % self.cooling_steps == 0)
     }
