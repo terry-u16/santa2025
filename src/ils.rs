@@ -1,4 +1,5 @@
 use crate::{
+    IlsCoolingOption,
     common::{annealing, util::ChangeMinMax},
     io::{self, Candidate, DATETIME_FORMAT, Message},
     normal_annealer,
@@ -14,13 +15,9 @@ use std::{collections::VecDeque, sync::mpsc::Sender};
 pub fn iterative_local_search(
     n_spec: Vec<usize>,
     no_improve_limit: usize,
-    ils_temperature: f64,
-    reset_prob: f64,
+    cooling_option: IlsCoolingOption,
     path: &str,
 ) -> anyhow::Result<()> {
-    assert!(ils_temperature > 0.0, "ils_temperature must be positive");
-    assert!(reset_prob >= 0.0, "reset_prob must be non-negative");
-
     let datetime = time::OffsetDateTime::now_local()
         .unwrap()
         .format(DATETIME_FORMAT)
@@ -29,6 +26,7 @@ pub fn iterative_local_search(
     let loaded_trees = io::load(path).context("Failed to load trees")?;
     let updater = io::SolutionUpdater::new(path)?;
     let sender = updater.sender();
+    let cooler = Cooler::new(cooling_option);
 
     println!("[{}] Starting Iterative Local Search...", datetime);
 
@@ -37,10 +35,9 @@ pub fn iterative_local_search(
 
     println!("Parameters:");
     println!("  No improve limit: {}", no_improve_limit);
-    println!("  ILS temperature: {}", ils_temperature);
-    println!("  Reset probability factor: {}", reset_prob);
     println!("  Thread count: {:?}", thread_count);
     println!("  Cases to be processed: {:?}", cases);
+    cooler.show_params();
 
     if cases.len() > num_cpus::get() {
         let message = format!(
@@ -57,14 +54,7 @@ pub fn iterative_local_search(
         let init_trees = loaded_trees[n - 1].clone();
         let sender = sender.clone();
         let handle = std::thread::spawn(move || {
-            ils_main(
-                init_trees,
-                no_improve_limit,
-                ils_temperature,
-                reset_prob,
-                sender,
-            )
-            .unwrap();
+            ils_main(init_trees, no_improve_limit, cooler, sender).unwrap();
         });
         handles.push(handle);
     }
@@ -76,11 +66,166 @@ pub fn iterative_local_search(
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum Cooler {
+    Constant(ConstantCooler),
+    Exponential(ExponentialCooler),
+}
+
+impl Cooler {
+    fn new(option: IlsCoolingOption) -> Self {
+        match option {
+            IlsCoolingOption::Constant {
+                temperature,
+                reset_prob,
+            } => Cooler::Constant(ConstantCooler::new(temperature, reset_prob)),
+            IlsCoolingOption::Cooling {
+                high_temp,
+                low_temp,
+                cooling_steps,
+                reset_solution,
+            } => Cooler::Exponential(ExponentialCooler::new(
+                high_temp,
+                low_temp,
+                cooling_steps,
+                reset_solution,
+            )),
+        }
+    }
+
+    fn show_params(&self) {
+        match self {
+            Cooler::Constant(c) => {
+                c.show_params();
+            }
+            Cooler::Exponential(c) => {
+                c.show_params();
+            }
+        }
+    }
+
+    fn get_temperature(&self, iteration: usize) -> f64 {
+        match self {
+            Cooler::Constant(c) => c.get_temperature(iteration),
+            Cooler::Exponential(c) => c.get_temperature(iteration),
+        }
+    }
+
+    fn shold_reset(
+        &self,
+        ils_score: f64,
+        best_score: f64,
+        iteration: usize,
+        rng: &mut Pcg64Dxsm,
+    ) -> bool {
+        match self {
+            Cooler::Constant(c) => c.shold_reset(ils_score, best_score, iteration, rng),
+            Cooler::Exponential(c) => c.shold_reset(ils_score, best_score, iteration, rng),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ConstantCooler {
+    temperature: f64,
+    reset_prob: f64,
+}
+
+impl ConstantCooler {
+    fn new(ils_temperature: f64, reset_prob: f64) -> Self {
+        assert!(ils_temperature > 0.0, "ils_temperature must be positive");
+        assert!(reset_prob >= 0.0, "reset_prob must be non-negative");
+
+        Self {
+            temperature: ils_temperature,
+            reset_prob,
+        }
+    }
+
+    fn show_params(&self) {
+        println!("  Cooling Method: Constant");
+        println!("    Temperature: {}", self.temperature);
+        println!("    Reset Probability Factor: {}", self.reset_prob);
+    }
+
+    fn get_temperature(&self, _iteration: usize) -> f64 {
+        self.temperature
+    }
+
+    fn shold_reset(
+        &self,
+        ils_score: f64,
+        best_score: f64,
+        _iteration: usize,
+        rng: &mut Pcg64Dxsm,
+    ) -> bool {
+        let delta_score = ils_score - best_score;
+
+        if delta_score <= 0.0 {
+            return false;
+        }
+
+        // 悪化量Δのとき、リセット確率は reset_prob * (Δ/temperature)^2 とする
+        let x = delta_score / self.temperature;
+        let prob = (self.reset_prob * x * x).min(1.0);
+        rng.random_bool(prob)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ExponentialCooler {
+    high_temp: f64,
+    low_temp: f64,
+    cooling_steps: usize,
+    reset_solution: bool,
+}
+
+impl ExponentialCooler {
+    fn new(high_temp: f64, low_temp: f64, cooling_steps: usize, reset_solution: bool) -> Self {
+        assert!(
+            high_temp > low_temp,
+            "high_temp must be greater than low_temp"
+        );
+        assert!(low_temp > 0.0, "low_temp must be positive");
+        assert!(cooling_steps >= 2, "cooling_steps must be at least 2");
+
+        Self {
+            high_temp,
+            low_temp,
+            cooling_steps,
+            reset_solution,
+        }
+    }
+
+    fn show_params(&self) {
+        println!("  Cooling Method: Exponential");
+        println!("    High Temperature: {}", self.high_temp);
+        println!("    Low Temperature: {}", self.low_temp);
+        println!("    Cooling Steps: {}", self.cooling_steps);
+        println!("    Reset Solution: {}", self.reset_solution);
+    }
+
+    fn get_temperature(&self, iteration: usize) -> f64 {
+        let iter = iteration % self.cooling_steps;
+        let t = iter as f64 / (self.cooling_steps - 1) as f64;
+        self.high_temp * (self.low_temp / self.high_temp).powf(t)
+    }
+
+    fn shold_reset(
+        &self,
+        _ils_score: f64,
+        _best_score: f64,
+        iteration: usize,
+        _rng: &mut Pcg64Dxsm,
+    ) -> bool {
+        self.reset_solution && ((iteration + 1) % self.cooling_steps == 0)
+    }
+}
+
 fn ils_main(
     init_trees: Vec<Tree>,
     no_improve_limit: usize,
-    ils_temperature: f64,
-    reset_prob: f64,
+    cooler: Cooler,
     sender: Sender<Message>,
 ) -> anyhow::Result<()> {
     let mut best_score = normal_annealer::single::calc_actual_score(&init_trees);
@@ -92,6 +237,7 @@ fn ils_main(
     let mut rng = Pcg64Dxsm::from_os_rng();
     let mut ils_trees = best_trees.clone();
     let n = ils_trees.len();
+    let mut iteration = 0;
 
     loop {
         // kickを実行
@@ -172,6 +318,7 @@ fn ils_main(
         }
 
         // ILSの受理判定（焼きなまし的に行う）
+        let ils_temperature = cooler.get_temperature(iteration);
         let score_diff = current_score - ils_score;
         let accepted =
             score_diff <= 0.0 || rng.random_bool(f64::exp(-score_diff / ils_temperature));
@@ -182,8 +329,7 @@ fn ils_main(
         }
 
         // リセット判定
-        let should_reset =
-            random_reset(ils_score, best_score, ils_temperature, reset_prob, &mut rng);
+        let should_reset = cooler.shold_reset(ils_score, best_score, iteration, &mut rng);
 
         // スコア表示
         print_score(
@@ -213,6 +359,8 @@ fn ils_main(
                 score_ellipsis = true;
             }
         }
+
+        iteration += 1;
     }
 }
 
@@ -235,25 +383,6 @@ fn generate_cases(n_spec: &[usize], parallel_count: usize) -> Vec<usize> {
 
     cases.sort_unstable();
     cases
-}
-
-fn random_reset(
-    score: f64,
-    best_score: f64,
-    ils_temperature: f64,
-    reset_prob: f64,
-    rng: &mut impl Rng,
-) -> bool {
-    let delta_score = score - best_score;
-
-    if delta_score <= 0.0 {
-        return false;
-    }
-
-    // 悪化量Δのとき、リセット確率は reset_prob * (Δ/ils_temperature)^2 とする
-    let x = delta_score / ils_temperature;
-    let prob = (reset_prob * x * x).min(1.0);
-    rng.random_bool(prob)
 }
 
 fn print_score(
