@@ -381,7 +381,7 @@ enum IlsCoolingOption {
         )]
         low_temp: f64,
         #[arg(
-            short = 'c',
+            short = 's',
             long,
             help = "何ステップかけて冷却するか",
             default_value = "50"
