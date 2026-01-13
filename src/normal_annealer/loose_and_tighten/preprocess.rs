@@ -42,7 +42,7 @@ pub(super) fn scale_square(
         rng.random_range(1.05f64..1.1)
     } else if target_n <= 30 {
         rng.random_range(1.03f64..1.06)
-    } else if target_n <= 60 {
+    } else if target_n <= 80 {
         rng.random_range(1.02f64..1.04)
     } else if target_n <= 150 {
         rng.random_range(1.015f64..1.03)

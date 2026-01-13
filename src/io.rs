@@ -141,7 +141,7 @@ impl SolutionUpdater {
             .collect_vec();
 
         for i in 0..200 {
-            println!("id: {:0>3} | {:.5}", i + 1, best_scores[i]);
+            println!("N: {:0>3} | {:.5}", i + 1, best_scores[i]);
         }
 
         let handle = thread::spawn(move || {
@@ -161,7 +161,7 @@ impl SolutionUpdater {
                             println!(
                                 "{}",
                                 format!(
-                                    "[{}] id: {:0>3} | {:.5} -> {:.5} (improved!)",
+                                    "[{}] N: {:0>3} | {:.5} -> {:.5} (improved!)",
                                     datetime, cand.id, *best_score, score
                                 )
                                 .green()
@@ -202,7 +202,7 @@ impl SolutionUpdater {
                             println!(
                                 "{}",
                                 format!(
-                                    "[{}] id: {:0>3} | {:.5} -> {:.5}",
+                                    "[{}] N: {:0>3} | {:.5} -> {:.5}",
                                     datetime, cand.id, *best_score, score
                                 )
                                 .bright_black()

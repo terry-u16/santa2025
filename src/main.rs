@@ -108,16 +108,12 @@ fn main() -> anyhow::Result<()> {
         Commands::Ils {
             n_spec,
             no_improve_limit,
-            ils_temperature,
-            reset_prob,
+            hc_duration_mul,
             path,
-        } => ils::iterative_local_search(
-            n_spec.0,
-            no_improve_limit,
-            ils_temperature,
-            reset_prob,
-            &path,
-        ),
+            cooling,
+        } => {
+            ils::iterative_local_search(n_spec.0, no_improve_limit, hc_duration_mul, cooling, &path)
+        }
         Commands::Debug => debug::run_debug(),
     }
 }
@@ -335,12 +331,32 @@ enum Commands {
         )]
         no_improve_limit: usize,
         #[arg(
+            short = 'd',
+            long,
+            default_value_t = 0.2,
+            help = "破壊再構築山登り中に行う焼きなましの実行時間倍率"
+        )]
+        hc_duration_mul: f64,
+        #[arg(short = 'p', long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
+        path: String,
+        #[command(subcommand)]
+        cooling: IlsCoolingOption,
+    },
+    #[command(about = "デバッグ一時実行用コマンド")]
+    Debug,
+}
+
+#[derive(Copy, Clone, Subcommand)]
+enum IlsCoolingOption {
+    #[command(about = "定温でILSを実行する")]
+    Constant {
+        #[arg(
             short = 't',
             long = "temperature",
             help = "ILSの受理判定に用いる温度パラメータ",
             default_value = "1e-3"
         )]
-        ils_temperature: f64,
+        temperature: f64,
         #[arg(
             short = 'r',
             long,
@@ -348,11 +364,38 @@ enum Commands {
             default_value = "0.01"
         )]
         reset_prob: f64,
-        #[arg(short = 'p', long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
-        path: String,
     },
-    #[command(about = "デバッグ一時実行用コマンド")]
-    Debug,
+    #[command(about = "冷却ありでILSを実行する")]
+    Cooling {
+        #[arg(
+            short = 'h',
+            long,
+            help = "ILSの受理判定に用いる温度パラメータの初期値",
+            default_value = "3e-3"
+        )]
+        high_temp: f64,
+        #[arg(
+            short = 'l',
+            long,
+            help = "ILSの受理判定に用いる温度パラメータの最終値",
+            default_value = "1e-4"
+        )]
+        low_temp: f64,
+        #[arg(
+            short = 's',
+            long,
+            help = "何ステップかけて冷却するか",
+            default_value = "20"
+        )]
+        cooling_steps: usize,
+        #[arg(
+            short = 'r',
+            long,
+            default_value_t = false,
+            help = "再加熱時に毎回ベスト解に戻すかどうか"
+        )]
+        reset_solution: bool,
+    },
 }
 
 // ClapはVec<T>を「複数回指定」と解釈するため、-Nを1回指定として扱う目的でラップしている。

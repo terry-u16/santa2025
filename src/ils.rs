@@ -1,4 +1,5 @@
 use crate::{
+    IlsCoolingOption,
     common::{annealing, util::ChangeMinMax},
     io::{self, Candidate, DATETIME_FORMAT, Message},
     normal_annealer,
@@ -14,13 +15,10 @@ use std::{collections::VecDeque, sync::mpsc::Sender};
 pub fn iterative_local_search(
     n_spec: Vec<usize>,
     no_improve_limit: usize,
-    ils_temperature: f64,
-    reset_prob: f64,
+    hc_duration_mul: f64,
+    cooling_option: IlsCoolingOption,
     path: &str,
 ) -> anyhow::Result<()> {
-    assert!(ils_temperature > 0.0, "ils_temperature must be positive");
-    assert!(reset_prob >= 0.0, "reset_prob must be non-negative");
-
     let datetime = time::OffsetDateTime::now_local()
         .unwrap()
         .format(DATETIME_FORMAT)
@@ -29,6 +27,7 @@ pub fn iterative_local_search(
     let loaded_trees = io::load(path).context("Failed to load trees")?;
     let updater = io::SolutionUpdater::new(path)?;
     let sender = updater.sender();
+    let cooler = Cooler::new(cooling_option);
 
     println!("[{}] Starting Iterative Local Search...", datetime);
 
@@ -37,12 +36,12 @@ pub fn iterative_local_search(
 
     println!("Parameters:");
     println!("  No improve limit: {}", no_improve_limit);
-    println!("  ILS temperature: {}", ils_temperature);
-    println!("  Reset probability factor: {}", reset_prob);
     println!("  Thread count: {:?}", thread_count);
+    println!("  Hill climbing duration multiplier: {}", hc_duration_mul);
     println!("  Cases to be processed: {:?}", cases);
+    cooler.show_params();
 
-    if cases.len() > num_cpus::get() {
+    if cases.len() > thread_count {
         let message = format!(
             "Warning: The number of jobs ({}) exceeds the number of logical CPUs ({}). Performance may degrade due to context switching.",
             cases.len(),
@@ -53,15 +52,15 @@ pub fn iterative_local_search(
 
     let mut handles = vec![];
 
-    for n in cases {
+    for &n in cases.iter() {
         let init_trees = loaded_trees[n - 1].clone();
         let sender = sender.clone();
         let handle = std::thread::spawn(move || {
             ils_main(
                 init_trees,
                 no_improve_limit,
-                ils_temperature,
-                reset_prob,
+                hc_duration_mul,
+                cooler,
                 sender,
             )
             .unwrap();
@@ -76,11 +75,167 @@ pub fn iterative_local_search(
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum Cooler {
+    Constant(ConstantCooler),
+    Exponential(ExponentialCooler),
+}
+
+impl Cooler {
+    fn new(option: IlsCoolingOption) -> Self {
+        match option {
+            IlsCoolingOption::Constant {
+                temperature,
+                reset_prob,
+            } => Cooler::Constant(ConstantCooler::new(temperature, reset_prob)),
+            IlsCoolingOption::Cooling {
+                high_temp,
+                low_temp,
+                cooling_steps,
+                reset_solution,
+            } => Cooler::Exponential(ExponentialCooler::new(
+                high_temp,
+                low_temp,
+                cooling_steps,
+                reset_solution,
+            )),
+        }
+    }
+
+    fn show_params(&self) {
+        match self {
+            Cooler::Constant(c) => {
+                c.show_params();
+            }
+            Cooler::Exponential(c) => {
+                c.show_params();
+            }
+        }
+    }
+
+    fn get_temperature(&self, iteration: usize) -> f64 {
+        match self {
+            Cooler::Constant(c) => c.get_temperature(iteration),
+            Cooler::Exponential(c) => c.get_temperature(iteration),
+        }
+    }
+
+    fn should_reset(
+        &self,
+        ils_score: f64,
+        best_score: f64,
+        iteration: usize,
+        rng: &mut impl Rng,
+    ) -> bool {
+        match self {
+            Cooler::Constant(c) => c.should_reset(ils_score, best_score, iteration, rng),
+            Cooler::Exponential(c) => c.should_reset(ils_score, best_score, iteration, rng),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ConstantCooler {
+    temperature: f64,
+    reset_prob: f64,
+}
+
+impl ConstantCooler {
+    fn new(ils_temperature: f64, reset_prob: f64) -> Self {
+        assert!(ils_temperature > 0.0, "ils_temperature must be positive");
+        assert!(reset_prob >= 0.0, "reset_prob must be non-negative");
+
+        Self {
+            temperature: ils_temperature,
+            reset_prob,
+        }
+    }
+
+    fn show_params(&self) {
+        println!("  Cooling Method: Constant");
+        println!("    Temperature: {}", self.temperature);
+        println!("    Reset Probability Factor: {}", self.reset_prob);
+    }
+
+    fn get_temperature(&self, _iteration: usize) -> f64 {
+        self.temperature
+    }
+
+    fn should_reset(
+        &self,
+        ils_score: f64,
+        best_score: f64,
+        _iteration: usize,
+        rng: &mut impl Rng,
+    ) -> bool {
+        let delta_score = ils_score - best_score;
+
+        if delta_score <= 0.0 {
+            return false;
+        }
+
+        // 悪化量Δのとき、リセット確率は reset_prob * (Δ/temperature)^2 とする
+        let x = delta_score / self.temperature;
+        let prob = (self.reset_prob * x * x).min(1.0);
+        rng.random_bool(prob)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ExponentialCooler {
+    high_temp: f64,
+    low_temp: f64,
+    cooling_steps: usize,
+    reset_solution: bool,
+}
+
+impl ExponentialCooler {
+    fn new(high_temp: f64, low_temp: f64, cooling_steps: usize, reset_solution: bool) -> Self {
+        assert!(
+            high_temp > low_temp,
+            "high_temp must be greater than low_temp"
+        );
+        assert!(low_temp > 0.0, "low_temp must be positive");
+        assert!(cooling_steps >= 2, "cooling_steps must be at least 2");
+
+        Self {
+            high_temp,
+            low_temp,
+            cooling_steps,
+            reset_solution,
+        }
+    }
+
+    fn show_params(&self) {
+        println!("  Cooling Method: Exponential");
+        println!("    High Temperature: {}", self.high_temp);
+        println!("    Low Temperature: {}", self.low_temp);
+        println!("    Cooling Steps: {}", self.cooling_steps);
+        println!("    Reset Solution: {}", self.reset_solution);
+    }
+
+    fn get_temperature(&self, iteration: usize) -> f64 {
+        let iter = iteration % self.cooling_steps;
+        let t = iter as f64 / (self.cooling_steps - 1) as f64;
+        self.high_temp * (self.low_temp / self.high_temp).powf(t)
+    }
+
+    fn should_reset(
+        &self,
+        _ils_score: f64,
+        _best_score: f64,
+        iteration: usize,
+        _rng: &mut impl Rng,
+    ) -> bool {
+        self.reset_solution && ((iteration + 1) % self.cooling_steps == 0)
+    }
+}
+
 fn ils_main(
     init_trees: Vec<Tree>,
     no_improve_limit: usize,
-    ils_temperature: f64,
-    reset_prob: f64,
+    hc_duration_mul: f64,
+    cooler: Cooler,
     sender: Sender<Message>,
 ) -> anyhow::Result<()> {
     let mut best_score = normal_annealer::single::calc_actual_score(&init_trees);
@@ -92,6 +247,7 @@ fn ils_main(
     let mut rng = Pcg64Dxsm::from_os_rng();
     let mut ils_trees = best_trees.clone();
     let n = ils_trees.len();
+    let mut iteration = 0;
 
     loop {
         // kickを実行
@@ -116,10 +272,14 @@ fn ils_main(
 
         // 局所探索
         loop {
-            // 局所探索中の焼きなましの実行時間は短めにしている
-            let Ok(new_trees) =
-                normal_annealer::loose_and_tighten::run(&current_trees, 1e-3, 1e-6, 0.2, &mut rng)
-            else {
+            // 局所探索中の焼きなましの実行時間は短めにする
+            let Ok(new_trees) = normal_annealer::loose_and_tighten::run(
+                &current_trees,
+                1e-3,
+                1e-6,
+                hc_duration_mul,
+                &mut rng,
+            ) else {
                 continue;
             };
 
@@ -172,6 +332,7 @@ fn ils_main(
         }
 
         // ILSの受理判定（焼きなまし的に行う）
+        let ils_temperature = cooler.get_temperature(iteration);
         let score_diff = current_score - ils_score;
         let accepted =
             score_diff <= 0.0 || rng.random_bool(f64::exp(-score_diff / ils_temperature));
@@ -182,11 +343,11 @@ fn ils_main(
         }
 
         // リセット判定
-        let should_reset =
-            random_reset(ils_score, best_score, ils_temperature, reset_prob, &mut rng);
+        let should_reset = cooler.should_reset(ils_score, best_score, iteration, &mut rng);
 
         // スコア表示
         print_score(
+            iteration,
             init_score,
             &score_queue,
             score_ellipsis,
@@ -213,6 +374,8 @@ fn ils_main(
                 score_ellipsis = true;
             }
         }
+
+        iteration += 1;
     }
 }
 
@@ -237,26 +400,8 @@ fn generate_cases(n_spec: &[usize], parallel_count: usize) -> Vec<usize> {
     cases
 }
 
-fn random_reset(
-    score: f64,
-    best_score: f64,
-    ils_temperature: f64,
-    reset_prob: f64,
-    rng: &mut impl Rng,
-) -> bool {
-    let delta_score = score - best_score;
-
-    if delta_score <= 0.0 {
-        return false;
-    }
-
-    // 悪化量Δのとき、リセット確率は reset_prob * (Δ/ils_temperature)^2 とする
-    let x = delta_score / ils_temperature;
-    let prob = (reset_prob * x * x).min(1.0);
-    rng.random_bool(prob)
-}
-
 fn print_score(
+    iter: usize,
     init_score: f64,
     score_queue: &VecDeque<f64>,
     score_ellipsis: bool,
@@ -270,22 +415,27 @@ fn print_score(
     let mut output = String::new();
     push_str(
         &mut output,
-        &format!("N={: >3} | {}", n, format_score(init_score)),
+        &format!(
+            "N:{: >3}/iter:{: >4} | {}",
+            n,
+            iter,
+            format_score(init_score)
+        ),
         Rgb::WHITE,
     );
 
     if score_ellipsis {
-        push_str(&mut output, " -> ......", Rgb::WHITE);
+        push_str(&mut output, ", ......", Rgb::WHITE);
     }
 
     for &score in score_queue.iter() {
         let color = get_color(score, init_score);
-        push_str(&mut output, " -> ", Rgb::WHITE);
+        push_str(&mut output, ", ", Rgb::WHITE);
         push_str(&mut output, &format_score(score), color);
     }
 
     if updated_best_score {
-        push_str(&mut output, " -> ", Rgb::WHITE);
+        push_str(&mut output, ", ", Rgb::WHITE);
         write!(
             &mut output,
             "{}",
@@ -296,7 +446,7 @@ fn print_score(
         .unwrap();
     } else {
         let color = get_color(current_score, init_score);
-        push_str(&mut output, " -> ", Rgb::WHITE);
+        push_str(&mut output, ", ", Rgb::WHITE);
         push_str(&mut output, &format_score(current_score), color);
 
         if accepted {
@@ -304,10 +454,10 @@ fn print_score(
         } else {
             push_str(&mut output, " [Rejected]", Rgb::RED);
         }
+    }
 
-        if should_reset {
-            write!(&mut output, "{}", "[Reset]".yellow().bold()).unwrap();
-        }
+    if should_reset {
+        write!(&mut output, "{}", "[Reset]".yellow().bold()).unwrap();
     }
 
     println!("{}", output);

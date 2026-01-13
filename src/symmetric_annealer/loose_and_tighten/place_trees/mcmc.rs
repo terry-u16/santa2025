@@ -67,7 +67,7 @@ fn place_one_tree(
 }
 
 fn sample_mcmc(trees: &TreeSet, init_tree: Tree, square: &Square, rng: &mut impl Rng) -> Vec<Tree> {
-    const SAMPLE_COUNT: usize = 1000;
+    const SAMPLE_COUNT: usize = 500;
     const INTERVAL: usize = 100;
     const SCALE: f64 = 0.03;
     let mut tree = init_tree;
