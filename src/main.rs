@@ -110,12 +110,18 @@ fn main() -> anyhow::Result<()> {
             no_improve_limit,
             ils_temperature,
             reset_prob,
+            cross_size,
+            cross_size_kind,
+            cross_size_tries,
             path,
         } => ils::iterative_local_search(
             n_spec.0,
             no_improve_limit,
             ils_temperature,
             reset_prob,
+            cross_size,
+            cross_size_kind,
+            cross_size_tries,
             &path,
         ),
         Commands::Debug => debug::run_debug(),
@@ -348,6 +354,25 @@ enum Commands {
             default_value = "0.01"
         )]
         reset_prob: f64,
+        #[arg(
+            long = "cross-size",
+            default_value_t = false,
+            help = "初期解を n±1 の解から生成する（kind を選んで tries 回試行し、最良スコアの初期解を採用）"
+        )]
+        cross_size: bool,
+        #[arg(
+            long = "cross-size-kind",
+            value_enum,
+            default_value = "rand",
+            help = "cross-size 初期解の生成方法（rand は実行可能なものから一様ランダムに選び、その kind 固定で tries 回試行）"
+        )]
+        cross_size_kind: ils::CrossSizeKind,
+        #[arg(
+            long = "cross-size-tries",
+            default_value_t = 16,
+            help = "cross-size 初期解生成の試行回数（kind を確定した後、この回数だけ生成して最良スコアを採用）"
+        )]
+        cross_size_tries: usize,
         #[arg(short = 'p', long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
     },

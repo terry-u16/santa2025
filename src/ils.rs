@@ -11,15 +11,53 @@ use rand_pcg::Pcg64Dxsm;
 use std::fmt::Write as _;
 use std::{collections::VecDeque, sync::mpsc::Sender};
 
+#[derive(clap::ValueEnum, Clone, Copy, Debug)]
+pub enum CrossSizeKind {
+    #[value(name = "rand")]
+    Rand,
+    #[value(name = "minus1")]
+    Minus1,
+    #[value(name = "plus1_2to1")]
+    Plus1_2to1,
+    #[value(name = "plus1_3to2")]
+    Plus1_3to2,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum ResolvedCrossSizeKind {
+    Minus1,
+    Plus1_2to1,
+    Plus1_3to2,
+}
+
+impl ResolvedCrossSizeKind {
+    fn as_str(&self) -> &'static str {
+        match self {
+            ResolvedCrossSizeKind::Minus1 => "minus1",
+            ResolvedCrossSizeKind::Plus1_2to1 => "plus1_2to1",
+            ResolvedCrossSizeKind::Plus1_3to2 => "plus1_3to2",
+        }
+    }
+}
+
 pub fn iterative_local_search(
     n_spec: Vec<usize>,
     no_improve_limit: usize,
     ils_temperature: f64,
     reset_prob: f64,
+    cross_size: bool,
+    cross_size_kind: CrossSizeKind,
+    cross_size_tries: usize,
     path: &str,
 ) -> anyhow::Result<()> {
     assert!(ils_temperature > 0.0, "ils_temperature must be positive");
     assert!(reset_prob >= 0.0, "reset_prob must be non-negative");
+    if cross_size {
+        assert!(
+            cross_size_tries >= 1,
+            "cross_size_tries must be >= 1 when cross_size is enabled"
+        );
+    }
 
     let datetime = time::OffsetDateTime::now_local()
         .unwrap()
@@ -39,6 +77,11 @@ pub fn iterative_local_search(
     println!("  No improve limit: {}", no_improve_limit);
     println!("  ILS temperature: {}", ils_temperature);
     println!("  Reset probability factor: {}", reset_prob);
+    println!("  Cross-size init: {}", cross_size);
+    if cross_size {
+        println!("  Cross-size kind: {:?}", cross_size_kind);
+        println!("  Cross-size tries: {}", cross_size_tries);
+    }
     println!("  Thread count: {:?}", thread_count);
     println!("  Cases to be processed: {:?}", cases);
 
@@ -55,13 +98,28 @@ pub fn iterative_local_search(
 
     for n in cases {
         let init_trees = loaded_trees[n - 1].clone();
+        let lower_seed = if cross_size && n >= 2 {
+            Some(loaded_trees[n - 2].clone())
+        } else {
+            None
+        };
+        let upper_seed = if cross_size && n < loaded_trees.len() {
+            Some(loaded_trees[n].clone())
+        } else {
+            None
+        };
         let sender = sender.clone();
         let handle = std::thread::spawn(move || {
             ils_main(
                 init_trees,
+                lower_seed,
+                upper_seed,
                 no_improve_limit,
                 ils_temperature,
                 reset_prob,
+                cross_size,
+                cross_size_kind,
+                cross_size_tries,
                 sender,
             )
             .unwrap();
@@ -78,19 +136,36 @@ pub fn iterative_local_search(
 
 fn ils_main(
     init_trees: Vec<Tree>,
+    lower_seed: Option<Vec<Tree>>,
+    upper_seed: Option<Vec<Tree>>,
     no_improve_limit: usize,
     ils_temperature: f64,
     reset_prob: f64,
+    cross_size: bool,
+    cross_size_kind: CrossSizeKind,
+    cross_size_tries: usize,
     sender: Sender<Message>,
 ) -> anyhow::Result<()> {
+    let mut rng = Pcg64Dxsm::from_os_rng();
+
+    let loaded_init_trees = init_trees;
+    let init_trees = select_init_trees(
+        "start",
+        loaded_init_trees.as_slice(),
+        lower_seed.as_ref(),
+        upper_seed.as_ref(),
+        cross_size,
+        cross_size_kind,
+        cross_size_tries,
+        &mut rng,
+    );
+
     let mut best_score = normal_annealer::single::calc_actual_score(&init_trees);
-    let mut best_trees = TreeSet::new(init_trees.clone());
-    let init_score = best_score;
+    let mut init_score = best_score;
     let mut ils_score = best_score;
     let mut score_queue = VecDeque::new();
     let mut score_ellipsis = false;
-    let mut rng = Pcg64Dxsm::from_os_rng();
-    let mut ils_trees = best_trees.clone();
+    let mut ils_trees = TreeSet::new(init_trees.clone());
     let n = ils_trees.len();
 
     loop {
@@ -165,7 +240,6 @@ fn ils_main(
         let updated_best_score = best_score > current_score;
         if updated_best_score {
             best_score = current_score;
-            best_trees = TreeSet::new(current_trees.clone());
             sender
                 .send(Message::Update(Candidate::new(n, current_trees.clone())))
                 .unwrap();
@@ -199,11 +273,24 @@ fn ils_main(
 
         // スコアキュー等の更新
         if should_reset {
+            let reset_trees = select_init_trees(
+                "reset",
+                loaded_init_trees.as_slice(),
+                lower_seed.as_ref(),
+                upper_seed.as_ref(),
+                cross_size,
+                cross_size_kind,
+                cross_size_tries,
+                &mut rng,
+            );
+            let reset_score = normal_annealer::single::calc_actual_score(&reset_trees);
+
             score_queue.clear();
-            score_queue.push_back(best_score);
+            score_queue.push_back(reset_score);
             score_ellipsis = false;
-            ils_score = best_score;
-            ils_trees = best_trees.clone();
+            init_score = reset_score;
+            ils_score = reset_score;
+            ils_trees = TreeSet::new(reset_trees);
         } else if accepted {
             const SCORE_HISTORY_LEN: usize = 4;
             score_queue.push_back(current_score);
@@ -214,6 +301,159 @@ fn ils_main(
             }
         }
     }
+}
+
+fn select_init_trees(
+    reason: &'static str,
+    loaded_init_trees: &[Tree],
+    lower_seed: Option<&Vec<Tree>>,
+    upper_seed: Option<&Vec<Tree>>,
+    cross_size: bool,
+    cross_size_kind: CrossSizeKind,
+    cross_size_tries: usize,
+    rng: &mut impl Rng,
+) -> Vec<Tree> {
+    let n = loaded_init_trees.len();
+    if !cross_size {
+        return loaded_init_trees.to_vec();
+    }
+
+    let Some(kind) = resolve_cross_size_kind(n, cross_size_kind, lower_seed, upper_seed, rng)
+    else {
+        println!(
+            "[ils] n={} {} init=cross-size kind={:?} not feasible -> fallback=loaded",
+            n, reason, cross_size_kind
+        );
+        return loaded_init_trees.to_vec();
+    };
+
+    match generate_cross_size_init(n, kind, cross_size_tries, lower_seed, upper_seed, rng) {
+        Ok(Some(result)) => {
+            println!(
+                "[ils] n={} {} init=cross-size kind={} tries={} success={} best_init_score={:.6}",
+                n,
+                reason,
+                kind.as_str(),
+                cross_size_tries,
+                result.success_count,
+                result.best_score,
+            );
+            result.best_trees
+        }
+        Ok(None) => {
+            println!(
+                "[ils] n={} {} init=cross-size kind={} tries={} success=0 -> fallback=loaded",
+                n,
+                reason,
+                kind.as_str(),
+                cross_size_tries
+            );
+            loaded_init_trees.to_vec()
+        }
+        Err(e) => {
+            println!(
+                "[ils] n={} {} init=cross-size kind={:?} tries={} failed ({}) -> fallback=loaded",
+                n, reason, kind, cross_size_tries, e
+            );
+            loaded_init_trees.to_vec()
+        }
+    }
+}
+
+fn resolve_cross_size_kind(
+    n: usize,
+    kind: CrossSizeKind,
+    lower_seed: Option<&Vec<Tree>>,
+    upper_seed: Option<&Vec<Tree>>,
+    rng: &mut impl Rng,
+) -> Option<ResolvedCrossSizeKind> {
+    let has_lower = lower_seed.is_some();
+    let has_upper = upper_seed.is_some();
+
+    let minus1_ok = has_lower && n >= 4;
+    let plus1_ok = has_upper && n <= 199;
+
+    match kind {
+        CrossSizeKind::Minus1 => minus1_ok.then_some(ResolvedCrossSizeKind::Minus1),
+        CrossSizeKind::Plus1_2to1 => plus1_ok.then_some(ResolvedCrossSizeKind::Plus1_2to1),
+        CrossSizeKind::Plus1_3to2 => plus1_ok.then_some(ResolvedCrossSizeKind::Plus1_3to2),
+        CrossSizeKind::Rand => {
+            let mut candidates = Vec::with_capacity(3);
+            if minus1_ok {
+                candidates.push(ResolvedCrossSizeKind::Minus1);
+            }
+            if plus1_ok {
+                candidates.push(ResolvedCrossSizeKind::Plus1_2to1);
+                candidates.push(ResolvedCrossSizeKind::Plus1_3to2);
+            }
+
+            if candidates.is_empty() {
+                return None;
+            }
+
+            Some(candidates[rng.random_range(0..candidates.len())])
+        }
+    }
+}
+
+struct CrossSizeInitResult {
+    best_trees: Vec<Tree>,
+    best_score: f64,
+    success_count: usize,
+}
+
+fn generate_cross_size_init(
+    n: usize,
+    kind: ResolvedCrossSizeKind,
+    tries: usize,
+    lower_seed: Option<&Vec<Tree>>,
+    upper_seed: Option<&Vec<Tree>>,
+    rng: &mut impl Rng,
+) -> anyhow::Result<Option<CrossSizeInitResult>> {
+    const INIT_HIGH_TEMP: f64 = 1e-3;
+    const INIT_LOW_TEMP: f64 = 1e-6;
+    const INIT_DURATION_MUL: f64 = 1.0;
+
+    let (seed, remove_count, add_count) = match kind {
+        ResolvedCrossSizeKind::Minus1 => (lower_seed.context("lower seed missing")?, 1, 2),
+        ResolvedCrossSizeKind::Plus1_2to1 => (upper_seed.context("upper seed missing")?, 2, 1),
+        ResolvedCrossSizeKind::Plus1_3to2 => (upper_seed.context("upper seed missing")?, 3, 2),
+    };
+
+    let mut success_count = 0usize;
+    let mut best_trees: Option<Vec<Tree>> = None;
+    let mut best_score = f64::INFINITY;
+
+    for _ in 0..tries {
+        let Ok(trees) = normal_annealer::loose_and_tighten::run_with_counts(
+            seed.as_slice(),
+            INIT_HIGH_TEMP,
+            INIT_LOW_TEMP,
+            INIT_DURATION_MUL,
+            remove_count,
+            add_count,
+            rng,
+        ) else {
+            continue;
+        };
+
+        if trees.len() != n {
+            continue;
+        }
+
+        success_count += 1;
+        let score = normal_annealer::single::calc_actual_score(&trees);
+        if score < best_score {
+            best_score = score;
+            best_trees = Some(trees);
+        }
+    }
+
+    Ok(best_trees.map(|best_trees| CrossSizeInitResult {
+        best_trees,
+        best_score,
+        success_count,
+    }))
 }
 
 fn generate_cases(n_spec: &[usize], parallel_count: usize) -> Vec<usize> {
