@@ -15,6 +15,7 @@ use std::{collections::VecDeque, sync::mpsc::Sender};
 pub fn iterative_local_search(
     n_spec: Vec<usize>,
     no_improve_limit: usize,
+    hc_duration_mul: f64,
     cooling_option: IlsCoolingOption,
     path: &str,
 ) -> anyhow::Result<()> {
@@ -36,6 +37,7 @@ pub fn iterative_local_search(
     println!("Parameters:");
     println!("  No improve limit: {}", no_improve_limit);
     println!("  Thread count: {:?}", thread_count);
+    println!("  Hill Climbing duration multiplier: {}", hc_duration_mul);
     println!("  Cases to be processed: {:?}", cases);
     cooler.show_params();
 
@@ -54,7 +56,14 @@ pub fn iterative_local_search(
         let init_trees = loaded_trees[n - 1].clone();
         let sender = sender.clone();
         let handle = std::thread::spawn(move || {
-            ils_main(init_trees, no_improve_limit, cooler, sender).unwrap();
+            ils_main(
+                init_trees,
+                no_improve_limit,
+                hc_duration_mul,
+                cooler,
+                sender,
+            )
+            .unwrap();
         });
         handles.push(handle);
     }
@@ -225,6 +234,7 @@ impl ExponentialCooler {
 fn ils_main(
     init_trees: Vec<Tree>,
     no_improve_limit: usize,
+    hc_duration_mul: f64,
     cooler: Cooler,
     sender: Sender<Message>,
 ) -> anyhow::Result<()> {
@@ -262,10 +272,14 @@ fn ils_main(
 
         // 局所探索
         loop {
-            // 局所探索中の焼きなましの実行時間は短めにしている
-            let Ok(new_trees) =
-                normal_annealer::loose_and_tighten::run(&current_trees, 1e-3, 1e-6, 0.2, &mut rng)
-            else {
+            // 局所探索中の焼きなましの実行時間は短めにする
+            let Ok(new_trees) = normal_annealer::loose_and_tighten::run(
+                &current_trees,
+                1e-3,
+                1e-6,
+                hc_duration_mul,
+                &mut rng,
+            ) else {
                 continue;
             };
 

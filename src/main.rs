@@ -108,9 +108,12 @@ fn main() -> anyhow::Result<()> {
         Commands::Ils {
             n_spec,
             no_improve_limit,
+            hc_duration_mul,
             path,
             cooling,
-        } => ils::iterative_local_search(n_spec.0, no_improve_limit, cooling, &path),
+        } => {
+            ils::iterative_local_search(n_spec.0, no_improve_limit, hc_duration_mul, cooling, &path)
+        }
         Commands::Debug => debug::run_debug(),
     }
 }
@@ -327,6 +330,12 @@ enum Commands {
             help = "改善しなかったときに打ち切るまでの反復回数"
         )]
         no_improve_limit: usize,
+        #[arg(
+            short = 'd',
+            default_value_t = 0.2,
+            help = "破壊再構築山登り中に行う焼きなましの実行時間倍率"
+        )]
+        hc_duration_mul: f64,
         #[arg(short = 'p', long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
         #[command(subcommand)]
