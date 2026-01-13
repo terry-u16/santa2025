@@ -37,7 +37,7 @@ pub fn iterative_local_search(
     println!("Parameters:");
     println!("  No improve limit: {}", no_improve_limit);
     println!("  Thread count: {:?}", thread_count);
-    println!("  Hill Climbing duration multiplier: {}", hc_duration_mul);
+    println!("  Hill climbing duration multiplier: {}", hc_duration_mul);
     println!("  Cases to be processed: {:?}", cases);
     cooler.show_params();
 
@@ -52,11 +52,12 @@ pub fn iterative_local_search(
 
     let mut handles = vec![];
 
-    for n in cases {
+    for (id, &n) in cases.iter().enumerate() {
         let init_trees = loaded_trees[n - 1].clone();
         let sender = sender.clone();
         let handle = std::thread::spawn(move || {
             ils_main(
+                id,
                 init_trees,
                 no_improve_limit,
                 hc_duration_mul,
@@ -232,6 +233,7 @@ impl ExponentialCooler {
 }
 
 fn ils_main(
+    id: usize,
     init_trees: Vec<Tree>,
     no_improve_limit: usize,
     hc_duration_mul: f64,
@@ -347,6 +349,8 @@ fn ils_main(
 
         // スコア表示
         print_score(
+            id,
+            iteration,
             init_score,
             &score_queue,
             score_ellipsis,
@@ -400,6 +404,8 @@ fn generate_cases(n_spec: &[usize], parallel_count: usize) -> Vec<usize> {
 }
 
 fn print_score(
+    id: usize,
+    iter: usize,
     init_score: f64,
     score_queue: &VecDeque<f64>,
     score_ellipsis: bool,
@@ -413,22 +419,28 @@ fn print_score(
     let mut output = String::new();
     push_str(
         &mut output,
-        &format!("N={: >3} | {}", n, format_score(init_score)),
+        &format!(
+            "ID:{: >3}/N:{: >3}/iter:{: >4} | {}",
+            id,
+            n,
+            iter,
+            format_score(init_score)
+        ),
         Rgb::WHITE,
     );
 
     if score_ellipsis {
-        push_str(&mut output, " -> ......", Rgb::WHITE);
+        push_str(&mut output, ", ......", Rgb::WHITE);
     }
 
     for &score in score_queue.iter() {
         let color = get_color(score, init_score);
-        push_str(&mut output, " -> ", Rgb::WHITE);
+        push_str(&mut output, ", ", Rgb::WHITE);
         push_str(&mut output, &format_score(score), color);
     }
 
     if updated_best_score {
-        push_str(&mut output, " -> ", Rgb::WHITE);
+        push_str(&mut output, ", ", Rgb::WHITE);
         write!(
             &mut output,
             "{}",
@@ -439,7 +451,7 @@ fn print_score(
         .unwrap();
     } else {
         let color = get_color(current_score, init_score);
-        push_str(&mut output, " -> ", Rgb::WHITE);
+        push_str(&mut output, ", ", Rgb::WHITE);
         push_str(&mut output, &format_score(current_score), color);
 
         if accepted {
