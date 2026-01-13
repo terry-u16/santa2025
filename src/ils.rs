@@ -120,7 +120,7 @@ impl Cooler {
         }
     }
 
-    fn shold_reset(
+    fn should_reset(
         &self,
         ils_score: f64,
         best_score: f64,
@@ -128,8 +128,8 @@ impl Cooler {
         rng: &mut impl Rng,
     ) -> bool {
         match self {
-            Cooler::Constant(c) => c.shold_reset(ils_score, best_score, iteration, rng),
-            Cooler::Exponential(c) => c.shold_reset(ils_score, best_score, iteration, rng),
+            Cooler::Constant(c) => c.should_reset(ils_score, best_score, iteration, rng),
+            Cooler::Exponential(c) => c.should_reset(ils_score, best_score, iteration, rng),
         }
     }
 }
@@ -161,7 +161,7 @@ impl ConstantCooler {
         self.temperature
     }
 
-    fn shold_reset(
+    fn should_reset(
         &self,
         ils_score: f64,
         best_score: f64,
@@ -220,7 +220,7 @@ impl ExponentialCooler {
         self.high_temp * (self.low_temp / self.high_temp).powf(t)
     }
 
-    fn shold_reset(
+    fn should_reset(
         &self,
         _ils_score: f64,
         _best_score: f64,
@@ -343,7 +343,7 @@ fn ils_main(
         }
 
         // リセット判定
-        let should_reset = cooler.shold_reset(ils_score, best_score, iteration, &mut rng);
+        let should_reset = cooler.should_reset(ils_score, best_score, iteration, &mut rng);
 
         // スコア表示
         print_score(
