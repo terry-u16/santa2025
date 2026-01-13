@@ -52,12 +52,11 @@ pub fn iterative_local_search(
 
     let mut handles = vec![];
 
-    for (id, &n) in cases.iter().enumerate() {
+    for &n in cases.iter() {
         let init_trees = loaded_trees[n - 1].clone();
         let sender = sender.clone();
         let handle = std::thread::spawn(move || {
             ils_main(
-                id,
                 init_trees,
                 no_improve_limit,
                 hc_duration_mul,
@@ -233,7 +232,6 @@ impl ExponentialCooler {
 }
 
 fn ils_main(
-    id: usize,
     init_trees: Vec<Tree>,
     no_improve_limit: usize,
     hc_duration_mul: f64,
@@ -349,7 +347,6 @@ fn ils_main(
 
         // スコア表示
         print_score(
-            id,
             iteration,
             init_score,
             &score_queue,
@@ -404,7 +401,6 @@ fn generate_cases(n_spec: &[usize], parallel_count: usize) -> Vec<usize> {
 }
 
 fn print_score(
-    id: usize,
     iter: usize,
     init_score: f64,
     score_queue: &VecDeque<f64>,
@@ -420,8 +416,7 @@ fn print_score(
     push_str(
         &mut output,
         &format!(
-            "ID:{: >3}/N:{: >3}/iter:{: >4} | {}",
-            id,
+            "N:{: >3}/iter:{: >4} | {}",
             n,
             iter,
             format_score(init_score)
