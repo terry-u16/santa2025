@@ -332,6 +332,7 @@ enum Commands {
         no_improve_limit: usize,
         #[arg(
             short = 'd',
+            long,
             default_value_t = 0.2,
             help = "破壊再構築山登り中に行う焼きなましの実行時間倍率"
         )]
@@ -384,7 +385,7 @@ enum IlsCoolingOption {
             short = 's',
             long,
             help = "何ステップかけて冷却するか",
-            default_value = "50"
+            default_value = "20"
         )]
         cooling_steps: usize,
         #[arg(
