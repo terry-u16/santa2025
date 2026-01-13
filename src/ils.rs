@@ -454,10 +454,10 @@ fn print_score(
         } else {
             push_str(&mut output, " [Rejected]", Rgb::RED);
         }
+    }
 
-        if should_reset {
-            write!(&mut output, "{}", "[Reset]".yellow().bold()).unwrap();
-        }
+    if should_reset {
+        write!(&mut output, "{}", "[Reset]".yellow().bold()).unwrap();
     }
 
     println!("{}", output);
