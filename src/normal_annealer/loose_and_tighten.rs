@@ -29,15 +29,22 @@ pub fn run(
         "random_insert_prob must be in [0.0, 1.0]"
     );
 
-    let remove_count = rng.random_range(2..=((n + 1) / 2).min(4));
+    let random_insert = rng.random_bool(random_insert_prob);
+    let remove_count = if random_insert {
+        1
+    } else {
+        rng.random_range(2..=((n + 1) / 2).min(4))
+    };
+    let add_count = remove_count;
+
     run_with_counts(
         trees,
         high_temp,
         low_temp,
         duration_mul,
-        random_insert_prob,
+        random_insert,
         remove_count,
-        remove_count,
+        add_count,
         rng,
     )
 }
@@ -47,7 +54,7 @@ pub fn run_with_counts(
     high_temp: f64,
     low_temp: f64,
     duration_mul: f64,
-    random_insert_prob: f64,
+    random_insert: bool,
     remove_count: usize,
     add_count: usize,
     rng: &mut impl Rng,
@@ -62,7 +69,7 @@ pub fn run_with_counts(
 
     let square = preprocess::gen_square(trees);
     let target_point = preprocess::select_target_point(trees, &square, rng);
-    let insert_point = if rng.random_bool(random_insert_prob) {
+    let insert_point = if random_insert {
         preprocess::select_target_point(trees, &square, rng)
     } else {
         target_point

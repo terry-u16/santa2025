@@ -85,7 +85,7 @@ pub fn run_beam(
                         high_temp,
                         low_temp,
                         1.0,
-                        0.0,
+                        false,
                         pattern.remove_count,
                         pattern.add_count,
                         &mut rng,
