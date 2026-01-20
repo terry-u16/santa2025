@@ -69,17 +69,18 @@ pub fn run_beam(
                 let mut rng = Pcg64Dxsm::from_os_rng();
 
                 match task {
-                    BeamTask::Normal(node) => {
-                        loose_and_tighten::run(&node.trees, high_temp, low_temp, 1.0, 0.0, &mut rng)
-                            .ok()
-                            .map(|trees| {
-                                BeamNode::new_with_origin(
-                                    trees,
-                                    node.score_history.clone(),
-                                    node.origin,
-                                )
-                            })
-                    }
+                    BeamTask::Normal(node) => loose_and_tighten::run(
+                        &node.trees,
+                        high_temp,
+                        low_temp,
+                        1.0,
+                        false,
+                        &mut rng,
+                    )
+                    .ok()
+                    .map(|trees| {
+                        BeamNode::new_with_origin(trees, node.score_history.clone(), node.origin)
+                    }),
                     BeamTask::Cross(pattern) => loose_and_tighten::run_with_counts(
                         pattern.base.as_slice(),
                         high_temp,

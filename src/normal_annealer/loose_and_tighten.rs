@@ -19,17 +19,12 @@ pub fn run(
     high_temp: f64,
     low_temp: f64,
     duration_mul: f64,
-    random_insert_prob: f64,
+    random_insert: bool,
     rng: &mut impl Rng,
 ) -> Result<Vec<Tree>> {
     let n = trees.len();
     ensure!(n >= 3, "At least 3 trees are required");
-    ensure!(
-        random_insert_prob >= 0.0 && random_insert_prob <= 1.0,
-        "random_insert_prob must be in [0.0, 1.0]"
-    );
 
-    let random_insert = rng.random_bool(random_insert_prob);
     let remove_count = if random_insert {
         1
     } else {

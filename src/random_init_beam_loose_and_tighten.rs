@@ -230,7 +230,7 @@ impl Annealer for AsymmetricAnnealer {
             self.start_temp,
             self.end_temp,
             1.0,
-            0.0,
+            false,
             &mut rng,
         )
         .ok()

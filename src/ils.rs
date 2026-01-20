@@ -255,13 +255,15 @@ fn ils_main(
 
     loop {
         // kickを実行
+        let random_insert = rng.random_bool(random_insert_prob);
+
         let mut current_trees = loop {
             match normal_annealer::loose_and_tighten::run(
                 ils_trees.trees(),
                 1e-3,
                 1e-6,
                 1.0,
-                random_insert_prob,
+                random_insert,
                 &mut rng,
             ) {
                 Ok(kicked_trees) => {
@@ -283,7 +285,7 @@ fn ils_main(
                 1e-3,
                 1e-6,
                 hc_duration_mul,
-                0.0,
+                false,
                 &mut rng,
             ) else {
                 continue;
