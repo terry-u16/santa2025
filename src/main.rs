@@ -109,11 +109,17 @@ fn main() -> anyhow::Result<()> {
             n_spec,
             no_improve_limit,
             hc_duration_mul,
+            random_insert_prob,
             path,
             cooling,
-        } => {
-            ils::iterative_local_search(n_spec.0, no_improve_limit, hc_duration_mul, cooling, &path)
-        }
+        } => ils::iterative_local_search(
+            n_spec.0,
+            no_improve_limit,
+            hc_duration_mul,
+            random_insert_prob,
+            cooling,
+            &path,
+        ),
         Commands::Debug => debug::run_debug(),
     }
 }
@@ -337,6 +343,13 @@ enum Commands {
             help = "破壊再構築山登り中に行う焼きなましの実行時間倍率"
         )]
         hc_duration_mul: f64,
+        #[arg(
+            short = 'i',
+            long,
+            default_value_t = 0.0,
+            help = "kick時に木を削除場所とは異なるランダムな場所に挿入する確率"
+        )]
+        random_insert_prob: f64,
         #[arg(short = 'p', long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
         #[command(subcommand)]

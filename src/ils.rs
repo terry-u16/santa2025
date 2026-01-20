@@ -16,6 +16,7 @@ pub fn iterative_local_search(
     n_spec: Vec<usize>,
     no_improve_limit: usize,
     hc_duration_mul: f64,
+    random_insert_prob: f64,
     cooling_option: IlsCoolingOption,
     path: &str,
 ) -> anyhow::Result<()> {
@@ -38,6 +39,7 @@ pub fn iterative_local_search(
     println!("  No improve limit: {}", no_improve_limit);
     println!("  Thread count: {:?}", thread_count);
     println!("  Hill climbing duration multiplier: {}", hc_duration_mul);
+    println!("  Random insert probability: {}", random_insert_prob);
     println!("  Cases to be processed: {:?}", cases);
     cooler.show_params();
 
@@ -60,6 +62,7 @@ pub fn iterative_local_search(
                 init_trees,
                 no_improve_limit,
                 hc_duration_mul,
+                random_insert_prob,
                 cooler,
                 sender,
             )
@@ -235,6 +238,7 @@ fn ils_main(
     init_trees: Vec<Tree>,
     no_improve_limit: usize,
     hc_duration_mul: f64,
+    random_insert_prob: f64,
     cooler: Cooler,
     sender: Sender<Message>,
 ) -> anyhow::Result<()> {
@@ -257,6 +261,7 @@ fn ils_main(
                 1e-3,
                 1e-6,
                 1.0,
+                random_insert_prob,
                 &mut rng,
             ) {
                 Ok(kicked_trees) => {
@@ -278,6 +283,7 @@ fn ils_main(
                 1e-3,
                 1e-6,
                 hc_duration_mul,
+                0.0,
                 &mut rng,
             ) else {
                 continue;

@@ -70,7 +70,7 @@ pub fn run_beam(
 
                 match task {
                     BeamTask::Normal(node) => {
-                        loose_and_tighten::run(&node.trees, high_temp, low_temp, 1.0, &mut rng)
+                        loose_and_tighten::run(&node.trees, high_temp, low_temp, 1.0, 0.0, &mut rng)
                             .ok()
                             .map(|trees| {
                                 BeamNode::new_with_origin(
@@ -85,6 +85,7 @@ pub fn run_beam(
                         high_temp,
                         low_temp,
                         1.0,
+                        0.0,
                         pattern.remove_count,
                         pattern.add_count,
                         &mut rng,

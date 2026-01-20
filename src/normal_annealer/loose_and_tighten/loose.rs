@@ -23,7 +23,7 @@ pub(super) fn run(
     duration_mul: f64,
     rng: &mut impl Rng,
 ) -> Vec<Tree> {
-    let temp0 = high_temp * 1e1;
+    let temp0 = high_temp * 2e1;
     let temp1 = low_temp * 1e2;
     let env = Env::new(
         trees.len(),
