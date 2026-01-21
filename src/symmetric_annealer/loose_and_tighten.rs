@@ -39,7 +39,7 @@ pub fn run(
 
     let square = preprocess::gen_square(trees);
     let target_point = preprocess::select_target_point(trees, &square, rng);
-    let remove_count = rng.random_range(2..=((n / 2 + 1) / 2).min(4));
+    let remove_count = rng.random_range(1..=((n / 2 + 1) / 2).min(4));
     let trees_to_remove =
         preprocess::choose_trees_to_remove(trees, &target_point, remove_count, rng);
     let square = preprocess::scale_square(n, &square, rng);

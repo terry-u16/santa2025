@@ -24,7 +24,7 @@ pub fn run(
     let n = trees.len();
     ensure!(n >= 3, "At least 3 trees are required");
 
-    let remove_count = rng.random_range(2..=((n + 1) / 2).min(4));
+    let remove_count = rng.random_range(1..=((n + 1) / 2).min(4));
     run_with_counts(
         trees,
         high_temp,
