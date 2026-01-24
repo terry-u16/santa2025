@@ -225,7 +225,14 @@ impl Annealer for AsymmetricAnnealer {
 
     fn run_loose_and_tighten(&self, trees: &[Tree]) -> Option<Vec<Tree>> {
         let mut rng = Pcg64Dxsm::from_os_rng();
-        normal_annealer::loose_and_tighten::run(trees, self.start_temp, self.end_temp, 1.0, &mut rng)
+        normal_annealer::loose_and_tighten::run(
+            trees,
+            self.start_temp,
+            self.end_temp,
+            1.0,
+            None,
+            &mut rng,
+        )
             .ok()
     }
 }

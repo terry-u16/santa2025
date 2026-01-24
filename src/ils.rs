@@ -1,5 +1,6 @@
 use crate::{
     IlsCoolingOption,
+    IlsMode,
     common::{annealing, util::ChangeMinMax},
     io::{self, Candidate, DATETIME_FORMAT, Message},
     normal_annealer,
@@ -17,6 +18,7 @@ pub fn iterative_local_search(
     no_improve_limit: usize,
     hc_duration_mul: f64,
     cooling_option: IlsCoolingOption,
+    mode: IlsMode,
     path: &str,
 ) -> anyhow::Result<()> {
     let datetime = time::OffsetDateTime::now_local()
@@ -54,6 +56,12 @@ pub fn iterative_local_search(
 
     for &n in cases.iter() {
         let init_trees = loaded_trees[n - 1].clone();
+        let constraint = match mode {
+            IlsMode::Normal => None,
+            IlsMode::FixedHeight => Some(crate::tree::FixedAxisConstraint::from_initial_solution(
+                &init_trees,
+            )),
+        };
         let sender = sender.clone();
         let handle = std::thread::spawn(move || {
             ils_main(
@@ -61,6 +69,7 @@ pub fn iterative_local_search(
                 no_improve_limit,
                 hc_duration_mul,
                 cooler,
+                constraint,
                 sender,
             )
             .unwrap();
@@ -236,6 +245,7 @@ fn ils_main(
     no_improve_limit: usize,
     hc_duration_mul: f64,
     cooler: Cooler,
+    constraint: Option<crate::tree::FixedAxisConstraint>,
     sender: Sender<Message>,
 ) -> anyhow::Result<()> {
     let mut best_score = normal_annealer::single::calc_actual_score(&init_trees);
@@ -257,10 +267,16 @@ fn ils_main(
                 1e-3,
                 1e-6,
                 1.0,
+                constraint,
                 &mut rng,
             ) {
                 Ok(kicked_trees) => {
                     if !ils_trees.is_within_default_bottleneck_threshold(&kicked_trees, true) {
+                        if let Some(constraint) = constraint {
+                            if !is_feasible(&kicked_trees, constraint) {
+                                continue;
+                            }
+                        }
                         break kicked_trees;
                     }
                 }
@@ -278,11 +294,17 @@ fn ils_main(
                 1e-3,
                 1e-6,
                 hc_duration_mul,
+                constraint,
                 &mut rng,
             ) else {
                 continue;
             };
 
+            if let Some(constraint) = constraint {
+                if !is_feasible(&new_trees, constraint) {
+                    continue;
+                }
+            }
             let new_score = normal_annealer::single::calc_actual_score(&new_trees);
 
             if current_score.change_min(new_score) {
@@ -299,7 +321,15 @@ fn ils_main(
         }
 
         // 長めに焼きなましを実行
-        let env = normal_annealer::single::Env::new(n, 1e-3, 1e-6);
+        if let Some(constraint) = constraint {
+            if !is_feasible(&current_trees, constraint) {
+                continue;
+            }
+        }
+        let mut env = normal_annealer::single::Env::new(n, 1e-3, 1e-6);
+        if let Some(constraint) = constraint {
+            env.set_constraint(constraint);
+        }
         let state = normal_annealer::single::State::new(&env, current_trees.clone());
         let (state, _stats) = annealing::run_annealing::<
             normal_annealer::single::Neighbors,
@@ -314,6 +344,11 @@ fn ils_main(
             rng.random(),
         );
         let new_trees = state.trees().clone();
+        if let Some(constraint) = constraint {
+            if !is_feasible(&new_trees, constraint) {
+                continue;
+            }
+        }
         let new_score = normal_annealer::single::calc_actual_score(&new_trees);
 
         if current_score.change_min(new_score) {
@@ -377,6 +412,22 @@ fn ils_main(
 
         iteration += 1;
     }
+}
+
+fn is_feasible(trees: &[Tree], constraint: crate::tree::FixedAxisConstraint) -> bool {
+    let mut min_x = f64::INFINITY;
+    let mut max_x = f64::NEG_INFINITY;
+    let mut min_y = f64::INFINITY;
+    let mut max_y = f64::NEG_INFINITY;
+    for t in trees {
+        min_x = min_x.min(t.min_x());
+        max_x = max_x.max(t.max_x());
+        min_y = min_y.min(t.min_y());
+        max_y = max_y.max(t.max_y());
+    }
+    let lx = max_x - min_x;
+    let ly = max_y - min_y;
+    constraint.is_feasible_lens(lx, ly)
 }
 
 fn generate_cases(n_spec: &[usize], parallel_count: usize) -> Vec<usize> {

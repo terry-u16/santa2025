@@ -6,7 +6,7 @@ use crate::{
     },
     neighbors,
     normal_annealer::loose_and_tighten::Square,
-    tree::{Tree, TreeSet},
+    tree::{FixedAxisConstraint, Tree, TreeSet},
 };
 use rand::Rng;
 use rand_distr::Distribution as _;
@@ -21,6 +21,7 @@ pub(super) fn run(
     high_temp: f64,
     low_temp: f64,
     duration_mul: f64,
+    constraint: Option<FixedAxisConstraint>,
     rng: &mut impl Rng,
 ) -> Vec<Tree> {
     let temp0 = high_temp * 1e1;
@@ -32,6 +33,7 @@ pub(super) fn run(
         target_point,
         square,
         trees_to_remove,
+        constraint,
     );
     let state = State::new(&env, trees.to_vec());
     let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
@@ -64,6 +66,7 @@ pub struct Env {
     target_point: Vec2,
     square: Square,
     trees_to_remove: Vec<usize>,
+    constraint: Option<FixedAxisConstraint>,
 }
 
 impl Env {
@@ -74,6 +77,7 @@ impl Env {
         target_point: Vec2,
         square: Square,
         trees_to_remove: Vec<usize>,
+        constraint: Option<FixedAxisConstraint>,
     ) -> Self {
         let n = n - trees_to_remove.len();
 
@@ -84,6 +88,7 @@ impl Env {
             target_point,
             square,
             trees_to_remove,
+            constraint,
         }
     }
 
@@ -227,6 +232,15 @@ impl annealing::Neighbor for MoveSingle {
             .check_collision(&new_tree, Some(self.tree_index))
         {
             return None;
+        }
+
+        if let Some(constraint) = env.constraint {
+            let (lx, ly) = state
+                .trees
+                .calc_edge_len_xy_with_replacement(self.tree_index, &new_tree);
+            if !constraint.is_feasible_lens(lx, ly) {
+                return None;
+            }
         }
 
         self.new_tree = Some(new_tree);

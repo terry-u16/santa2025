@@ -8,7 +8,7 @@ use crate::{
         geo2d::Vec2,
     },
     normal_annealer::{self, single::Neighbors},
-    tree::Tree,
+    tree::{FixedAxisConstraint, Tree},
 };
 use anyhow::{Result, ensure};
 use rand::Rng;
@@ -19,6 +19,7 @@ pub fn run(
     high_temp: f64,
     low_temp: f64,
     duration_mul: f64,
+    constraint: Option<FixedAxisConstraint>,
     rng: &mut impl Rng,
 ) -> Result<Vec<Tree>> {
     let n = trees.len();
@@ -32,6 +33,7 @@ pub fn run(
         duration_mul,
         remove_count,
         remove_count,
+        constraint,
         rng,
     )
 }
@@ -43,6 +45,7 @@ pub fn run_with_counts(
     duration_mul: f64,
     remove_count: usize,
     add_count: usize,
+    constraint: Option<FixedAxisConstraint>,
     rng: &mut impl Rng,
 ) -> Result<Vec<Tree>> {
     let n = trees.len();
@@ -67,12 +70,19 @@ pub fn run_with_counts(
         high_temp,
         low_temp,
         duration_mul,
+        constraint,
         rng,
     );
     let trees = place_trees::place_trees(trees.clone(), target_point, &square, add_count, rng)?;
+    if let Some(constraint) = constraint {
+        ensure!(is_feasible(&trees, constraint), "fixed-axis constraint violated");
+    }
 
     let n = trees.len();
-    let env = normal_annealer::single::Env::new(n, high_temp, low_temp);
+    let mut env = normal_annealer::single::Env::new(n, high_temp, low_temp);
+    if let Some(constraint) = constraint {
+        env.set_constraint(constraint);
+    }
     let state = normal_annealer::single::State::new(&env, trees);
 
     let (state, _stats) = annealing::run_annealing::<Neighbors, SimdSelector, 128>(
@@ -86,7 +96,27 @@ pub fn run_with_counts(
 
     //eprintln!("{}", stats);
 
-    Ok(state.trees().clone())
+    let trees = state.trees().clone();
+    if let Some(constraint) = constraint {
+        ensure!(is_feasible(&trees, constraint), "fixed-axis constraint violated");
+    }
+    Ok(trees)
+}
+
+fn is_feasible(trees: &[Tree], constraint: FixedAxisConstraint) -> bool {
+    let mut min_x = f64::INFINITY;
+    let mut max_x = f64::NEG_INFINITY;
+    let mut min_y = f64::INFINITY;
+    let mut max_y = f64::NEG_INFINITY;
+    for t in trees {
+        min_x = min_x.min(t.min_x());
+        max_x = max_x.max(t.max_x());
+        min_y = min_y.min(t.min_y());
+        max_y = max_y.max(t.max_y());
+    }
+    let lx = max_x - min_x;
+    let ly = max_y - min_y;
+    constraint.is_feasible_lens(lx, ly)
 }
 
 #[derive(Debug, Clone, Copy)]

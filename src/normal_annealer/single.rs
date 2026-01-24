@@ -4,7 +4,7 @@ use crate::tree::TreeSet;
 use crate::{
     common::annealing::{self, SingleScore},
     common::geo2d::Vec2,
-    tree::Tree,
+    tree::{FixedAxisConstraint, Tree},
 };
 use rand::Rng;
 use rand_distr::Distribution as _;
@@ -51,6 +51,7 @@ pub struct Env {
     pub n: usize,
     pub start_temp: f64,
     pub end_temp: f64,
+    pub constraint: Option<FixedAxisConstraint>,
 }
 
 impl Env {
@@ -59,7 +60,12 @@ impl Env {
             n,
             start_temp,
             end_temp,
+            constraint: None,
         }
+    }
+
+    pub fn set_constraint(&mut self, constraint: FixedAxisConstraint) {
+        self.constraint = Some(constraint);
     }
 
     pub fn scale(&self, progress: f64) -> f64 {
@@ -110,8 +116,14 @@ impl State {
         self.trees.trees()
     }
 
-    pub fn calc_score(&self, _env: &Env) -> f64 {
-        self.trees.calc_edge_len()
+    pub fn calc_score(&self, env: &Env) -> f64 {
+        let (lx, ly) = self.trees.calc_edge_len_xy();
+        if let Some(constraint) = env.constraint {
+            if !constraint.is_feasible_lens(lx, ly) {
+                return f64::INFINITY;
+            }
+        }
+        lx.max(ly)
     }
 
     fn update_neigh_scale_if_needed(&mut self, env: &Env, progress: f64) {

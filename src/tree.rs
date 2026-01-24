@@ -10,6 +10,63 @@ use anyhow::Result;
 use num::Integer;
 use std::{arch::x86_64::*, ops::Index};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Axis {
+    X,
+    Y,
+}
+
+/// Hard constraint for bounding-box span on a chosen axis.
+///
+/// In "fixed-height" mode, the constrained axis is chosen from the initial solution:
+/// whichever axis (X or Y) is shorter at start is constrained thereafter.
+#[derive(Debug, Clone, Copy)]
+pub struct FixedAxisConstraint {
+    pub axis: Axis,
+    pub max_len: f64,
+}
+
+impl FixedAxisConstraint {
+    pub fn from_initial_solution(trees: &[Tree]) -> Self {
+        let mut min_x = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
+
+        for t in trees {
+            min_x = min_x.min(t.min_x());
+            max_x = max_x.max(t.max_x());
+            min_y = min_y.min(t.min_y());
+            max_y = max_y.max(t.max_y());
+        }
+
+        let lx = max_x - min_x;
+        let ly = max_y - min_y;
+        if lx <= ly {
+            Self {
+                axis: Axis::X,
+                max_len: lx,
+            }
+        } else {
+            Self {
+                axis: Axis::Y,
+                max_len: ly,
+            }
+        }
+    }
+
+    pub fn axis_len_from_lens(&self, lx: f64, ly: f64) -> f64 {
+        match self.axis {
+            Axis::X => lx,
+            Axis::Y => ly,
+        }
+    }
+
+    pub fn is_feasible_lens(&self, lx: f64, ly: f64) -> bool {
+        self.axis_len_from_lens(lx, ly) <= self.max_len
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tree {
     points_x0: [AlignedF64; Self::POINT_SIMD_COUNT],
@@ -534,11 +591,21 @@ impl TreeSet {
     }
 
     pub fn calc_edge_len(&self) -> f64 {
-        unsafe { self.calc_edge_len_inner() }
+        let (lx, ly) = self.calc_edge_len_xy();
+        lx.max(ly)
+    }
+
+    pub fn calc_edge_len_xy(&self) -> (f64, f64) {
+        unsafe { self.calc_edge_len_xy_inner() }
+    }
+
+    pub fn calc_edge_len_xy_with_replacement(&self, index: usize, new_tree: &Tree) -> (f64, f64) {
+        assert!(index < self.trees.len());
+        unsafe { self.calc_edge_len_xy_with_replacement_inner(index, new_tree) }
     }
 
     #[target_feature(enable = "avx,avx2")]
-    unsafe fn calc_edge_len_inner(&self) -> f64 {
+    unsafe fn calc_edge_len_xy_inner(&self) -> (f64, f64) {
         use std::arch::x86_64::*;
 
         let mut min_x = _mm256_set1_pd(f64::INFINITY);
@@ -572,8 +639,75 @@ impl TreeSet {
 
         let lx = max_x - min_x;
         let ly = max_y - min_y;
-        let l = lx.max(ly);
-        l
+        (lx, ly)
+    }
+
+    #[target_feature(enable = "avx,avx2")]
+    unsafe fn calc_edge_len_xy_with_replacement_inner(
+        &self,
+        index: usize,
+        new_tree: &Tree,
+    ) -> (f64, f64) {
+        use std::arch::x86_64::*;
+
+        const M: usize = AVX2_F64_W;
+        let (replace_chunk, replace_lane) = index.div_mod_floor(&M);
+
+        let mut min_x = _mm256_set1_pd(f64::INFINITY);
+        let mut max_x = _mm256_set1_pd(f64::NEG_INFINITY);
+        let mut min_y = _mm256_set1_pd(f64::INFINITY);
+        let mut max_y = _mm256_set1_pd(f64::NEG_INFINITY);
+
+        let n_chunks = self.min_x.len();
+
+        for chunk_index in 0..n_chunks {
+            let (min_x_chunk, max_x_chunk, min_y_chunk, max_y_chunk) = if chunk_index
+                == replace_chunk
+            {
+                let mut min_x_chunk = self.min_x[chunk_index];
+                let mut max_x_chunk = self.max_x[chunk_index];
+                let mut min_y_chunk = self.min_y[chunk_index];
+                let mut max_y_chunk = self.max_y[chunk_index];
+
+                min_x_chunk.0[replace_lane] = new_tree.min_x();
+                max_x_chunk.0[replace_lane] = new_tree.max_x();
+                min_y_chunk.0[replace_lane] = new_tree.min_y();
+                max_y_chunk.0[replace_lane] = new_tree.max_y();
+
+                (
+                    min_x_chunk.load(),
+                    max_x_chunk.load(),
+                    min_y_chunk.load(),
+                    max_y_chunk.load(),
+                )
+            } else {
+                (
+                    self.min_x[chunk_index].load(),
+                    self.max_x[chunk_index].load(),
+                    self.min_y[chunk_index].load(),
+                    self.max_y[chunk_index].load(),
+                )
+            };
+
+            min_x = _mm256_min_pd(min_x, min_x_chunk);
+            max_x = _mm256_max_pd(max_x, max_x_chunk);
+            min_y = _mm256_min_pd(min_y, min_y_chunk);
+            max_y = _mm256_max_pd(max_y, max_y_chunk);
+        }
+
+        let min_x: AlignedF64 = min_x.into();
+        let max_x: AlignedF64 = max_x.into();
+        let min_y: AlignedF64 = min_y.into();
+        let max_y: AlignedF64 = max_y.into();
+
+        let min_x = min_x.0.iter().copied().fold(f64::INFINITY, f64::min);
+        let max_x = max_x.0.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let min_y = min_y.0.iter().copied().fold(f64::INFINITY, f64::min);
+        let max_y = max_y.0.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+
+        let lx = max_x - min_x;
+        let ly = max_y - min_y;
+        (lx, ly)
     }
 
     pub fn len(&self) -> usize {

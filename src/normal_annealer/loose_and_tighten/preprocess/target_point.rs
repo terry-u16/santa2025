@@ -48,8 +48,9 @@ fn calc_tree_disorder(trees: &[Tree], nematic_directors: &[Vec2]) -> Vec<f64> {
         // 向きが揃っていればdisorderは0、バラバラなら1になる
         // ChatGPT曰く、液晶でいう nematic order parameter そのものらしい
         let avg_director = vec2_sum / weight_sum;
-        let order = avg_director.len();
-        let disorder = 1.0 - order;
+        // 浮動小数誤差で order が 1 を僅かに超えることがあるので clamp する
+        let order = avg_director.len().clamp(0.0, 1.0);
+        let disorder = (1.0 - order).clamp(0.0, 1.0);
         results.push(disorder);
     }
 
@@ -91,15 +92,22 @@ fn sample_point(square: &Square, trees: &[Tree], disorders: &[f64], rng: &mut im
             weight_sum += weight;
         }
 
-        let disorder = disorder_sum / weight_sum;
-        let weight = disorder.powi(ALPHA);
+        // weight_sum が 0 になる（expが全て0へアンダーフローする、など）ケースがあるのでガードする
+        let disorder = if weight_sum > 0.0 {
+            (disorder_sum / weight_sum).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let weight = disorder.powi(ALPHA).max(0.0);
 
         points.push(p);
         weights.push(weight);
     }
 
     // 重み付きサンプリングで点を1つ選ぶ
-    let dist = rand_distr::weighted::WeightedIndex::new(&weights).unwrap();
-    let idx = dist.sample(rng);
+    let idx = match rand_distr::weighted::WeightedIndex::new(&weights) {
+        Ok(dist) => dist.sample(rng),
+        Err(_) => rng.random_range(0..points.len()),
+    };
     points[idx]
 }
