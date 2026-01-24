@@ -16,11 +16,21 @@ mod tile_pattern;
 mod tree;
 
 use anyhow::Context as _;
-use clap::{Parser as _, Subcommand};
+use clap::{Parser as _, Subcommand, ValueEnum};
 use itertools::Itertools;
 use std::collections::BTreeSet;
 
 use crate::io::SUBMISSION_PATH;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum CrossSizeMode {
+    #[value(name = "both")]
+    Both,
+    #[value(name = "+1")]
+    Plus1,
+    #[value(name = "-1")]
+    Minus1,
+}
 
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
@@ -110,10 +120,16 @@ fn main() -> anyhow::Result<()> {
             no_improve_limit,
             hc_duration_mul,
             path,
+            cross_size,
             cooling,
-        } => {
-            ils::iterative_local_search(n_spec.0, no_improve_limit, hc_duration_mul, cooling, &path)
-        }
+        } => ils::iterative_local_search(
+            n_spec.0,
+            no_improve_limit,
+            hc_duration_mul,
+            cross_size,
+            cooling,
+            &path,
+        ),
         Commands::Debug => debug::run_debug(),
     }
 }
@@ -259,10 +275,13 @@ enum Commands {
         generate_tile_pattern: bool,
         #[arg(
             long = "cross-size",
-            default_value_t = false,
-            help = "step 0→1 の近傍の半分を n±1 の解から生成する"
+            value_enum,
+            num_args(0..=1),
+            default_missing_value = "both",
+            allow_hyphen_values = true,
+            help = "step 0→1 の近傍を n±1 の解から生成する（both/+1/-1）。+1/-1 指定時は 0→1 を全て cross 由来にする"
         )]
-        cross_size: bool,
+        cross_size: Option<CrossSizeMode>,
         #[arg(
             short = 'N',
             value_name = "SPEC",
@@ -339,6 +358,15 @@ enum Commands {
         hc_duration_mul: f64,
         #[arg(short = 'p', long, default_value = SUBMISSION_PATH, help = "入出力ファイルのパス")]
         path: String,
+        #[arg(
+            long = "cross-size",
+            value_enum,
+            num_args(0..=1),
+            default_missing_value = "both",
+            allow_hyphen_values = true,
+            help = "初期解を n±1 の解から生成する（both/+1/-1）。+1/-1 指定時は cross 由来のみを使い、種が無い/不正なら skip する"
+        )]
+        cross_size: Option<CrossSizeMode>,
         #[command(subcommand)]
         cooling: IlsCoolingOption,
     },

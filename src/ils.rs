@@ -1,5 +1,5 @@
 use crate::{
-    IlsCoolingOption,
+    CrossSizeMode, IlsCoolingOption,
     common::{annealing, util::ChangeMinMax},
     io::{self, Candidate, DATETIME_FORMAT, Message},
     normal_annealer,
@@ -16,6 +16,7 @@ pub fn iterative_local_search(
     n_spec: Vec<usize>,
     no_improve_limit: usize,
     hc_duration_mul: f64,
+    cross_size: Option<CrossSizeMode>,
     cooling_option: IlsCoolingOption,
     path: &str,
 ) -> anyhow::Result<()> {
@@ -32,6 +33,11 @@ pub fn iterative_local_search(
     println!("[{}] Starting Iterative Local Search...", datetime);
 
     let thread_count = num_cpus::get();
+    let n_spec = filter_n_spec_for_cross_size(&loaded_trees, n_spec, cross_size);
+    if n_spec.is_empty() {
+        println!("No cases to be processed after filtering; exiting.");
+        return Ok(());
+    }
     let cases = generate_cases(&n_spec, thread_count);
 
     println!("Parameters:");
@@ -54,8 +60,29 @@ pub fn iterative_local_search(
 
     for &n in cases.iter() {
         let init_trees = loaded_trees[n - 1].clone();
+        let lower_seed = if n >= 2 {
+            Some(loaded_trees[n - 2].clone())
+        } else {
+            None
+        };
+        let upper_seed = if n < loaded_trees.len() {
+            Some(loaded_trees[n].clone())
+        } else {
+            None
+        };
         let sender = sender.clone();
         let handle = std::thread::spawn(move || {
+            let init_trees =
+                match select_initial_solution(n, init_trees, lower_seed, upper_seed, cross_size) {
+                    Some(trees) => trees,
+                    None => {
+                        eprintln!(
+                            "[ils] cross-size seed missing/invalid for n={}, skipping",
+                            n
+                        );
+                        return;
+                    }
+                };
             ils_main(
                 init_trees,
                 no_improve_limit,
@@ -73,6 +100,186 @@ pub fn iterative_local_search(
     }
 
     Ok(())
+}
+
+fn filter_n_spec_for_cross_size(
+    loaded_trees: &[Vec<Tree>],
+    n_spec: Vec<usize>,
+    cross_size: Option<CrossSizeMode>,
+) -> Vec<usize> {
+    let n_spec = n_spec
+        .into_iter()
+        .filter(|&n| n >= 1 && n <= loaded_trees.len())
+        .collect::<Vec<_>>();
+
+    match cross_size {
+        Some(CrossSizeMode::Plus1) => n_spec
+            .into_iter()
+            .filter(|&n| n < loaded_trees.len() && loaded_trees[n].len() == n + 1)
+            .collect(),
+        Some(CrossSizeMode::Minus1) => n_spec
+            .into_iter()
+            .filter(|&n| n >= 4 && loaded_trees[n - 2].len() + 1 == n)
+            .collect(),
+        _ => n_spec,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum InitOrigin {
+    File,
+    FromMinus1,
+    FromPlus1,
+}
+
+fn select_initial_solution(
+    n: usize,
+    file_seed: Vec<Tree>,
+    lower_seed: Option<Vec<Tree>>,
+    upper_seed: Option<Vec<Tree>>,
+    cross_size: Option<CrossSizeMode>,
+) -> Option<Vec<Tree>> {
+    let Some(mode) = cross_size else {
+        return Some(file_seed);
+    };
+
+    let mut rng = Pcg64Dxsm::from_os_rng();
+    let mut candidates: Vec<(InitOrigin, Vec<Tree>)> = vec![];
+
+    if mode == CrossSizeMode::Both {
+        candidates.push((InitOrigin::File, file_seed));
+    }
+
+    if matches!(mode, CrossSizeMode::Both | CrossSizeMode::Minus1) {
+        if let Some(lower) = lower_seed {
+            if lower.len() + 1 == n && lower.len() >= 3 {
+                if mode == CrossSizeMode::Minus1 {
+                    let trees = run_with_counts_until_success(
+                        &lower, 1e-3, 1e-6, 1.0, 1, 2, &mut rng, n, "-1",
+                    );
+                    candidates.push((InitOrigin::FromMinus1, trees));
+                } else if let Some(trees) =
+                    try_run_with_counts(&lower, 1e-3, 1e-6, 1.0, 1, 2, &mut rng)
+                {
+                    candidates.push((InitOrigin::FromMinus1, trees));
+                }
+            }
+        }
+    }
+
+    if matches!(mode, CrossSizeMode::Both | CrossSizeMode::Plus1) {
+        if let Some(upper) = upper_seed {
+            if upper.len() == n + 1 {
+                if mode == CrossSizeMode::Plus1 {
+                    let trees = run_plus1_until_success(&upper, &mut rng, n);
+                    candidates.push((InitOrigin::FromPlus1, trees));
+                } else {
+                    if let Some(trees) =
+                        try_run_with_counts(&upper, 1e-3, 1e-6, 1.0, 2, 1, &mut rng)
+                    {
+                        candidates.push((InitOrigin::FromPlus1, trees));
+                    }
+                    if let Some(trees) =
+                        try_run_with_counts(&upper, 1e-3, 1e-6, 1.0, 3, 2, &mut rng)
+                    {
+                        candidates.push((InitOrigin::FromPlus1, trees));
+                    }
+                }
+            }
+        }
+    }
+
+    let best = candidates.into_iter().min_by(|a, b| {
+        let sa = normal_annealer::single::calc_actual_score(&a.1);
+        let sb = normal_annealer::single::calc_actual_score(&b.1);
+        sa.total_cmp(&sb)
+    })?;
+
+    match best.0 {
+        InitOrigin::File => eprintln!("[ils] n={} init=loaded", n),
+        InitOrigin::FromMinus1 => eprintln!("[ils] n={} init=cross(-1)", n),
+        InitOrigin::FromPlus1 => eprintln!("[ils] n={} init=cross(+1)", n),
+    }
+
+    Some(best.1)
+}
+
+fn try_run_with_counts(
+    trees: &[Tree],
+    high_temp: f64,
+    low_temp: f64,
+    duration_mul: f64,
+    remove_count: usize,
+    add_count: usize,
+    rng: &mut impl Rng,
+) -> Option<Vec<Tree>> {
+    normal_annealer::loose_and_tighten::run_with_counts(
+        trees,
+        high_temp,
+        low_temp,
+        duration_mul,
+        remove_count,
+        add_count,
+        rng,
+    )
+    .ok()
+}
+
+fn run_with_counts_until_success(
+    trees: &[Tree],
+    high_temp: f64,
+    low_temp: f64,
+    duration_mul: f64,
+    remove_count: usize,
+    add_count: usize,
+    rng: &mut impl Rng,
+    n: usize,
+    dir: &str,
+) -> Vec<Tree> {
+    let mut attempts = 0usize;
+    loop {
+        if let Ok(trees) = normal_annealer::loose_and_tighten::run_with_counts(
+            trees,
+            high_temp,
+            low_temp,
+            duration_mul,
+            remove_count,
+            add_count,
+            rng,
+        ) {
+            return trees;
+        }
+
+        attempts += 1;
+        if attempts % 200 == 0 {
+            eprintln!(
+                "[ils] n={} init=cross({}) still retrying... ({} attempts)",
+                n, dir, attempts
+            );
+            std::thread::yield_now();
+        }
+    }
+}
+
+fn run_plus1_until_success(upper: &[Tree], rng: &mut impl Rng, n: usize) -> Vec<Tree> {
+    let mut attempts = 0usize;
+    loop {
+        if let Some(trees) = try_run_with_counts(upper, 1e-3, 1e-6, 1.0, 2, 1, rng) {
+            return trees;
+        }
+        if let Some(trees) = try_run_with_counts(upper, 1e-3, 1e-6, 1.0, 3, 2, rng) {
+            return trees;
+        }
+
+        attempts += 1;
+        if attempts % 200 == 0 {
+            eprintln!(
+                "[ils] n={} init=cross(+1) still retrying... ({} rounds)",
+                n, attempts
+            );
+            std::thread::yield_now();
+        }
+    }
 }
 
 #[derive(Clone, Copy)]

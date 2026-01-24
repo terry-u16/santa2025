@@ -1,4 +1,5 @@
 use crate::{
+    CrossSizeMode,
     normal_annealer::{self, loose_and_tighten},
     tree::{Tree, TreeSet},
 };
@@ -23,6 +24,9 @@ pub fn run_beam(
     eprintln!("[Solving for n = {}]", n);
 
     let cross_patterns = prepare_cross_patterns(n, &cross_options);
+    let cross_only = cross_options
+        .as_ref()
+        .is_some_and(|opt| matches!(opt.mode, CrossSizeMode::Plus1 | CrossSizeMode::Minus1));
     let show_origin = cross_options.is_some();
 
     let mut beam = trees
@@ -39,7 +43,15 @@ pub fn run_beam(
         let neigh_count = neigh_count * beam_width / beam.len();
 
         let use_cross = turn == 1 && !cross_patterns.is_empty();
-        let cross_per_node = if use_cross { neigh_count / 2 } else { 0 };
+        let cross_per_node = if use_cross {
+            if cross_only {
+                neigh_count
+            } else {
+                neigh_count / 2
+            }
+        } else {
+            0
+        };
         let normal_per_node = neigh_count - cross_per_node;
 
         let mut tasks: Vec<BeamTask<'_>> = Vec::with_capacity(beam.len() * neigh_count);
@@ -96,7 +108,13 @@ pub fn run_beam(
             .flatten()
             .collect::<Vec<_>>();
 
-        beam.extend(next_beam);
+        if cross_only && turn == 1 {
+            // `cross-size=+1/-1` のときは「それからしか生成しない」ため、
+            // turn0 の既存ノードを残さず cross 由来のみで置き換える。
+            beam = next_beam;
+        } else {
+            beam.extend(next_beam);
+        }
 
         beam.sort_unstable();
 
@@ -105,7 +123,9 @@ pub fn run_beam(
 
         show_scores(turn, &beam, show_origin);
 
-        if beam[0].score < best_node.score {
+        if cross_only && turn == 1 {
+            best_node = beam[0].clone();
+        } else if beam[0].score < best_node.score {
             best_node = beam[0].clone();
         }
     }
@@ -134,13 +154,19 @@ enum BeamTask<'a> {
 }
 
 pub struct CrossSizeOptions {
+    mode: CrossSizeMode,
     lower_seed: Option<Vec<Tree>>,
     upper_seed: Option<Vec<Tree>>,
 }
 
 impl CrossSizeOptions {
-    pub fn new(lower_seed: Option<Vec<Tree>>, upper_seed: Option<Vec<Tree>>) -> Self {
+    pub fn new(
+        mode: CrossSizeMode,
+        lower_seed: Option<Vec<Tree>>,
+        upper_seed: Option<Vec<Tree>>,
+    ) -> Self {
         Self {
+            mode,
             lower_seed,
             upper_seed,
         }

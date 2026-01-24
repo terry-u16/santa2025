@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use crate::{
-    beam,
+    CrossSizeMode, beam,
     common::annealing::{self, SimdSelector},
     io::{self, DATETIME_FORMAT},
     normal_annealer::single::{Env, Neighbors, State},
@@ -19,7 +19,7 @@ pub fn run(
     beam_depth: usize,
     neigh_count: usize,
     generate_tile_pattern: bool,
-    cross_size: bool,
+    cross_size: Option<CrossSizeMode>,
     n_spec: Option<Vec<usize>>,
     path: &str,
 ) -> Result<()> {
@@ -70,21 +70,65 @@ pub fn run(
                 loaded_trees[n - 1].clone()
             };
 
-            let cross_options = if cross_size {
-                let lower_seed = if n >= 2 {
-                    Some(loaded_trees[n - 2].clone())
-                } else {
-                    None
-                };
-                let upper_seed = if n < loaded_trees.len() {
-                    Some(loaded_trees[n].clone())
-                } else {
-                    None
-                };
-                Some(beam::CrossSizeOptions::new(lower_seed, upper_seed))
-            } else {
-                None
-            };
+            let cross_options = cross_size.and_then(|mode| {
+                let want_minus = matches!(mode, CrossSizeMode::Both | CrossSizeMode::Minus1);
+                let want_plus = matches!(mode, CrossSizeMode::Both | CrossSizeMode::Plus1);
+
+                let lower_seed = want_minus
+                    .then(|| {
+                        if n >= 2 {
+                            Some(loaded_trees[n - 2].clone())
+                        } else {
+                            None
+                        }
+                    })
+                    .flatten();
+                let upper_seed = want_plus
+                    .then(|| {
+                        if n < loaded_trees.len() {
+                            Some(loaded_trees[n].clone())
+                        } else {
+                            None
+                        }
+                    })
+                    .flatten();
+
+                if mode == CrossSizeMode::Plus1 {
+                    let ok = upper_seed.as_ref().is_some_and(|seed| seed.len() == n + 1);
+                    if !ok {
+                        eprintln!(
+                            "[beam] cross-size=+1 seed missing/invalid for n={}, skipping",
+                            n
+                        );
+                        return None;
+                    }
+                }
+                if mode == CrossSizeMode::Minus1 {
+                    let ok = n >= 4
+                        && lower_seed
+                            .as_ref()
+                            .is_some_and(|seed| seed.len() + 1 == n && seed.len() >= 3);
+                    if !ok {
+                        eprintln!(
+                            "[beam] cross-size=-1 seed missing/invalid for n={}, skipping",
+                            n
+                        );
+                        return None;
+                    }
+                }
+
+                Some(beam::CrossSizeOptions::new(mode, lower_seed, upper_seed))
+            });
+
+            if cross_size.is_some()
+                && cross_options.is_none()
+                && matches!(
+                    cross_size,
+                    Some(CrossSizeMode::Plus1 | CrossSizeMode::Minus1)
+                )
+            {
+                continue;
+            }
 
             let trees = beam::run_beam(
                 vec![trees],
