@@ -54,10 +54,21 @@ pub fn run_with_counts(
     let target_n = n - remove_count + add_count;
 
     let square = preprocess::gen_square(trees);
-    let target_point = preprocess::select_target_point(trees, &square, rng);
-    let trees_to_remove =
-        preprocess::choose_trees_to_remove(trees, &target_point, remove_count, rng);
+    let target_point_for_remove = preprocess::select_target_point(trees, &square, rng);
+    let trees_to_remove = preprocess::choose_trees_to_remove(
+        trees,
+        &target_point_for_remove,
+        remove_count,
+        rng,
+    );
     let square = preprocess::scale_square(n, target_n, &square, rng);
+
+    // 50% の確率で、押しのけ（loose）中心を再サンプルする。
+    // その場合、配置（place）中心も同じ点に揃える。
+    let mut target_point = target_point_for_remove;
+    if rng.random_bool(0.5) {
+        target_point = preprocess::select_target_point(trees, &square, rng);
+    }
 
     let trees = loose::run(
         &trees,
