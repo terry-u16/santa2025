@@ -5,6 +5,7 @@ use crate::{
 use itertools::Itertools as _;
 use ordered_float::OrderedFloat;
 use owo_colors::OwoColorize as _;
+use rand::Rng as _;
 use rand::SeedableRng as _;
 use rand_pcg::Pcg64Dxsm;
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
@@ -70,30 +71,86 @@ pub fn run_beam(
                 let mut rng = Pcg64Dxsm::from_os_rng();
 
                 match task {
-                    BeamTask::Normal(node) => loose_and_tighten::run(
-                        &node.trees,
-                        high_temp,
-                        low_temp,
-                        1.0,
-                        constraint,
-                        &mut rng,
-                    )
-                    .ok()
-                    .map(|trees| {
-                        BeamNode::new_with_origin(trees, node.score_history.clone(), node.origin)
-                    }),
-                    BeamTask::Cross(pattern) => loose_and_tighten::run_with_counts(
-                        pattern.base.as_slice(),
-                        high_temp,
-                        low_temp,
-                        1.0,
-                        pattern.remove_count,
-                        pattern.add_count,
-                        constraint,
-                        &mut rng,
-                    )
-                    .ok()
-                    .map(|trees| BeamNode::new_with_origin(trees, vec![], pattern.origin)),
+                    BeamTask::Normal(node) => {
+                        if rng.random_bool(crate::warp_kick::WARP_KICK_PROB) {
+                            let Some(kicked_trees) = crate::warp_kick::opposite_warp_kick(
+                                &node.trees,
+                                constraint,
+                                &mut rng,
+                            ) else {
+                                return None;
+                            };
+                            loose_and_tighten::run(
+                                &kicked_trees,
+                                high_temp,
+                                low_temp,
+                                1.0,
+                                constraint,
+                                &mut rng,
+                            )
+                            .ok()
+                            .map(|trees| {
+                                BeamNode::new_with_origin(
+                                    trees,
+                                    node.score_history.clone(),
+                                    node.origin,
+                                )
+                            })
+                        } else {
+                            loose_and_tighten::run(
+                                &node.trees,
+                                high_temp,
+                                low_temp,
+                                1.0,
+                                constraint,
+                                &mut rng,
+                            )
+                            .ok()
+                            .map(|trees| {
+                                BeamNode::new_with_origin(
+                                    trees,
+                                    node.score_history.clone(),
+                                    node.origin,
+                                )
+                            })
+                        }
+                    }
+                    BeamTask::Cross(pattern) => {
+                        if rng.random_bool(crate::warp_kick::WARP_KICK_PROB) {
+                            let Some(kicked_trees) = crate::warp_kick::opposite_warp_kick(
+                                pattern.base.as_slice(),
+                                constraint,
+                                &mut rng,
+                            ) else {
+                                return None;
+                            };
+                            loose_and_tighten::run_with_counts(
+                                kicked_trees.as_slice(),
+                                high_temp,
+                                low_temp,
+                                1.0,
+                                pattern.remove_count,
+                                pattern.add_count,
+                                constraint,
+                                &mut rng,
+                            )
+                            .ok()
+                            .map(|trees| BeamNode::new_with_origin(trees, vec![], pattern.origin))
+                        } else {
+                            loose_and_tighten::run_with_counts(
+                                pattern.base.as_slice(),
+                                high_temp,
+                                low_temp,
+                                1.0,
+                                pattern.remove_count,
+                                pattern.add_count,
+                                constraint,
+                                &mut rng,
+                            )
+                            .ok()
+                            .map(|trees| BeamNode::new_with_origin(trees, vec![], pattern.origin))
+                        }
+                    }
                 }
             })
             .flatten()

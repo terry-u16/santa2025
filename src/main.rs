@@ -14,6 +14,7 @@ mod symmetric_annealing;
 mod symmetric_tessellation;
 mod tile_pattern;
 mod tree;
+mod warp_kick;
 
 use anyhow::Context as _;
 use clap::{Parser as _, Subcommand};
