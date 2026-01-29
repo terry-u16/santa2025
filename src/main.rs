@@ -73,6 +73,7 @@ fn main() -> anyhow::Result<()> {
             low_temp,
             beam_width,
             beam_depth,
+            max_turns,
             neigh_count,
             generate_tile_pattern,
             cross_size,
@@ -84,6 +85,7 @@ fn main() -> anyhow::Result<()> {
             low_temp,
             beam_width,
             beam_depth,
+            max_turns,
             neigh_count,
             generate_tile_pattern,
             cross_size,
@@ -96,6 +98,7 @@ fn main() -> anyhow::Result<()> {
             low_temp,
             beam_width,
             beam_depth,
+            max_turns,
             neigh_count,
             path,
             threshold,
@@ -104,6 +107,7 @@ fn main() -> anyhow::Result<()> {
             low_temp,
             beam_width,
             beam_depth,
+            max_turns,
             neigh_count,
             threshold,
             &path,
@@ -249,9 +253,15 @@ enum Commands {
             short = 'd',
             long = "depth",
             default_value_t = 10,
-            help = "ビームサーチの深さ"
+            help = "最良解の更新が無い状態で打ち切るまでの回数"
         )]
         beam_depth: usize,
+        #[arg(
+            long = "max-turns",
+            default_value_t = 20,
+            help = "ビームサーチの最大ターン数"
+        )]
+        max_turns: usize,
         #[arg(
             short = 'n',
             long = "neigh",
@@ -308,9 +318,15 @@ enum Commands {
             short = 'd',
             long = "depth",
             default_value_t = 10,
-            help = "ビームサーチの深さ"
+            help = "最良解の更新が無い状態で打ち切るまでの回数"
         )]
         beam_depth: usize,
+        #[arg(
+            long = "max-turns",
+            default_value_t = 20,
+            help = "ビームサーチの最大ターン数"
+        )]
+        max_turns: usize,
         #[arg(
             short = 'n',
             long = "neigh",

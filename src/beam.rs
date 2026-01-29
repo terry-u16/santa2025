@@ -16,7 +16,8 @@ pub fn run_beam(
     high_temp: f64,
     low_temp: f64,
     beam_width: usize,
-    beam_depth: usize,
+    beam_patience: usize,
+    max_turns: usize,
     neigh_count: usize,
     cross_options: Option<CrossSizeOptions>,
     constraint: Option<FixedAxisConstraint>,
@@ -35,9 +36,15 @@ pub fn run_beam(
     beam = dedup_nodes(beam, beam_width);
 
     let mut best_node = beam[0].clone();
+    let mut best_score_i = score_i(best_node.score);
+    let mut no_improve = 0usize;
     show_scores(0, &beam, show_origin);
 
-    for turn in 1..=beam_depth {
+    if beam_patience == 0 || max_turns == 0 {
+        return best_node.trees.clone();
+    }
+
+    for turn in 1..=max_turns {
         let neigh_count = neigh_count * beam_width / beam.len();
 
         let use_cross = turn == 1 && !cross_patterns.is_empty();
@@ -163,10 +170,22 @@ pub fn run_beam(
         // 重複除去
         beam = dedup_nodes(beam, beam_width);
 
+        if beam.is_empty() {
+            break;
+        }
+
         show_scores(turn, &beam, show_origin);
 
-        if beam[0].score < best_node.score {
+        let current_best_score_i = score_i(beam[0].score);
+        if current_best_score_i < best_score_i {
             best_node = beam[0].clone();
+            best_score_i = current_best_score_i;
+            no_improve = 0;
+        } else {
+            no_improve += 1;
+            if no_improve >= beam_patience {
+                break;
+            }
         }
     }
 
@@ -178,6 +197,10 @@ pub fn run_beam(
     eprintln!("{}", format!("best history: {}", history).yellow());
 
     best_node.trees.clone()
+}
+
+fn score_i(score: f64) -> i64 {
+    (score * 1e6).round() as i64
 }
 
 #[derive(Clone)]
