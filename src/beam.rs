@@ -1,6 +1,6 @@
 use crate::{
     normal_annealer::{self, loose_and_tighten},
-    tree::{Tree, TreeSet},
+    tree::{FixedAxisConstraint, Tree, TreeSet},
 };
 use itertools::Itertools as _;
 use ordered_float::OrderedFloat;
@@ -18,6 +18,7 @@ pub fn run_beam(
     beam_depth: usize,
     neigh_count: usize,
     cross_options: Option<CrossSizeOptions>,
+    constraint: Option<FixedAxisConstraint>,
 ) -> Vec<Tree> {
     let n = trees[0].len();
     eprintln!("[Solving for n = {}]", n);
@@ -69,24 +70,18 @@ pub fn run_beam(
                 let mut rng = Pcg64Dxsm::from_os_rng();
 
                 match task {
-                    BeamTask::Normal(node) => {
-                        loose_and_tighten::run(
-                            &node.trees,
-                            high_temp,
-                            low_temp,
-                            1.0,
-                            None,
-                            &mut rng,
-                        )
-                            .ok()
-                            .map(|trees| {
-                                BeamNode::new_with_origin(
-                                    trees,
-                                    node.score_history.clone(),
-                                    node.origin,
-                                )
-                            })
-                    }
+                    BeamTask::Normal(node) => loose_and_tighten::run(
+                        &node.trees,
+                        high_temp,
+                        low_temp,
+                        1.0,
+                        constraint,
+                        &mut rng,
+                    )
+                    .ok()
+                    .map(|trees| {
+                        BeamNode::new_with_origin(trees, node.score_history.clone(), node.origin)
+                    }),
                     BeamTask::Cross(pattern) => loose_and_tighten::run_with_counts(
                         pattern.base.as_slice(),
                         high_temp,
@@ -94,7 +89,7 @@ pub fn run_beam(
                         1.0,
                         pattern.remove_count,
                         pattern.add_count,
-                        None,
+                        constraint,
                         &mut rng,
                     )
                     .ok()

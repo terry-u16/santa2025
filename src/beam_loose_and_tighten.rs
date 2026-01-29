@@ -1,12 +1,12 @@
 use std::time::Duration;
 
 use crate::{
-    beam,
+    BeamMode, beam,
     common::annealing::{self, SimdSelector},
     io::{self, DATETIME_FORMAT},
     normal_annealer::single::{Env, Neighbors, State},
     tile_pattern,
-    tree::Tree,
+    tree::{FixedAxisConstraint, Tree},
 };
 use anyhow::{Context as _, Result};
 use rand::{Rng, SeedableRng as _, seq::SliceRandom as _};
@@ -20,6 +20,7 @@ pub fn run(
     neigh_count: usize,
     generate_tile_pattern: bool,
     cross_size: bool,
+    mode: BeamMode,
     n_spec: Option<Vec<usize>>,
     path: &str,
 ) -> Result<()> {
@@ -70,6 +71,13 @@ pub fn run(
                 loaded_trees[n - 1].clone()
             };
 
+            let constraint = match mode {
+                BeamMode::Normal => None,
+                BeamMode::FixedHeight => {
+                    Some(FixedAxisConstraint::from_initial_solution(trees.as_slice()))
+                }
+            };
+
             let cross_options = if cross_size {
                 let lower_seed = if n >= 2 {
                     Some(loaded_trees[n - 2].clone())
@@ -94,6 +102,7 @@ pub fn run(
                 beam_depth,
                 neigh_count,
                 cross_options,
+                constraint,
             );
             let cand = io::Candidate::new(n, trees);
             sender.send(io::Message::Update(cand)).unwrap();

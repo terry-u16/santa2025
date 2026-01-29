@@ -75,6 +75,7 @@ fn main() -> anyhow::Result<()> {
             neigh_count,
             generate_tile_pattern,
             cross_size,
+            mode,
             n_spec,
             path,
         } => beam_loose_and_tighten::run(
@@ -85,6 +86,7 @@ fn main() -> anyhow::Result<()> {
             neigh_count,
             generate_tile_pattern,
             cross_size,
+            mode,
             n_spec.map(|spec| spec.0),
             &path,
         ),
@@ -112,16 +114,14 @@ fn main() -> anyhow::Result<()> {
             path,
             mode,
             cooling,
-        } => {
-            ils::iterative_local_search(
-                n_spec.0,
-                no_improve_limit,
-                hc_duration_mul,
-                cooling,
-                mode,
-                &path,
-            )
-        }
+        } => ils::iterative_local_search(
+            n_spec.0,
+            no_improve_limit,
+            hc_duration_mul,
+            cooling,
+            mode,
+            &path,
+        ),
         Commands::Debug => debug::run_debug(),
     }
 }
@@ -272,6 +272,13 @@ enum Commands {
         )]
         cross_size: bool,
         #[arg(
+            long,
+            value_enum,
+            default_value_t = BeamMode::Normal,
+            help = "Beamの実行モード"
+        )]
+        mode: BeamMode,
+        #[arg(
             short = 'N',
             value_name = "SPEC",
             value_parser = parse_n_spec,
@@ -363,6 +370,12 @@ enum Commands {
 
 #[derive(Copy, Clone, Debug, clap::ValueEnum)]
 enum IlsMode {
+    Normal,
+    FixedHeight,
+}
+
+#[derive(Copy, Clone, Debug, clap::ValueEnum)]
+pub(crate) enum BeamMode {
     Normal,
     FixedHeight,
 }
