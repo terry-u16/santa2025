@@ -661,33 +661,32 @@ impl TreeSet {
         let n_chunks = self.min_x.len();
 
         for chunk_index in 0..n_chunks {
-            let (min_x_chunk, max_x_chunk, min_y_chunk, max_y_chunk) = if chunk_index
-                == replace_chunk
-            {
-                let mut min_x_chunk = self.min_x[chunk_index];
-                let mut max_x_chunk = self.max_x[chunk_index];
-                let mut min_y_chunk = self.min_y[chunk_index];
-                let mut max_y_chunk = self.max_y[chunk_index];
+            let (min_x_chunk, max_x_chunk, min_y_chunk, max_y_chunk) =
+                if chunk_index == replace_chunk {
+                    let mut min_x_chunk = self.min_x[chunk_index];
+                    let mut max_x_chunk = self.max_x[chunk_index];
+                    let mut min_y_chunk = self.min_y[chunk_index];
+                    let mut max_y_chunk = self.max_y[chunk_index];
 
-                min_x_chunk.0[replace_lane] = new_tree.min_x();
-                max_x_chunk.0[replace_lane] = new_tree.max_x();
-                min_y_chunk.0[replace_lane] = new_tree.min_y();
-                max_y_chunk.0[replace_lane] = new_tree.max_y();
+                    min_x_chunk.0[replace_lane] = new_tree.min_x();
+                    max_x_chunk.0[replace_lane] = new_tree.max_x();
+                    min_y_chunk.0[replace_lane] = new_tree.min_y();
+                    max_y_chunk.0[replace_lane] = new_tree.max_y();
 
-                (
-                    min_x_chunk.load(),
-                    max_x_chunk.load(),
-                    min_y_chunk.load(),
-                    max_y_chunk.load(),
-                )
-            } else {
-                (
-                    self.min_x[chunk_index].load(),
-                    self.max_x[chunk_index].load(),
-                    self.min_y[chunk_index].load(),
-                    self.max_y[chunk_index].load(),
-                )
-            };
+                    (
+                        min_x_chunk.load(),
+                        max_x_chunk.load(),
+                        min_y_chunk.load(),
+                        max_y_chunk.load(),
+                    )
+                } else {
+                    (
+                        self.min_x[chunk_index].load(),
+                        self.max_x[chunk_index].load(),
+                        self.min_y[chunk_index].load(),
+                        self.max_y[chunk_index].load(),
+                    )
+                };
 
             min_x = _mm256_min_pd(min_x, min_x_chunk);
             max_x = _mm256_max_pd(max_x, max_x_chunk);

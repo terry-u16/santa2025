@@ -1,6 +1,5 @@
 use crate::{
-    IlsCoolingOption,
-    IlsMode,
+    IlsCoolingOption, IlsMode,
     common::{annealing, util::ChangeMinMax},
     io::{self, Candidate, DATETIME_FORMAT, Message},
     normal_annealer,
@@ -10,8 +9,8 @@ use anyhow::Context as _;
 use owo_colors::OwoColorize;
 use rand::{Rng, SeedableRng, seq::SliceRandom as _};
 use rand_pcg::Pcg64Dxsm;
-use std::fmt::Write as _;
 use std::f64::consts::PI;
+use std::fmt::Write as _;
 use std::{collections::VecDeque, sync::mpsc::Sender};
 
 pub fn iterative_local_search(

@@ -75,7 +75,10 @@ pub fn run_with_counts(
     );
     let trees = place_trees::place_trees(trees.clone(), target_point, &square, add_count, rng)?;
     if let Some(constraint) = constraint {
-        ensure!(is_feasible(&trees, constraint), "fixed-axis constraint violated");
+        ensure!(
+            is_feasible(&trees, constraint),
+            "fixed-axis constraint violated"
+        );
     }
 
     let n = trees.len();
@@ -98,7 +101,10 @@ pub fn run_with_counts(
 
     let trees = state.trees().clone();
     if let Some(constraint) = constraint {
-        ensure!(is_feasible(&trees, constraint), "fixed-axis constraint violated");
+        ensure!(
+            is_feasible(&trees, constraint),
+            "fixed-axis constraint violated"
+        );
     }
     Ok(trees)
 }
