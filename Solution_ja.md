@@ -152,7 +152,7 @@ $$
 目的関数は次の通り。
 
 $$
-\max \sum_i \mathrm{dist}\left(\mathrm{centroid}(tree_i), \text{target\_point}\right)
+\max \sum_i \mathrm{dist}\left(\mathrm{centroid}(tree_i), \text{target}\right)
 $$
 
 ここは「最終解を作る」フェーズではなく「空間を空ける」フェーズなので、比較的短く雑に回す。
@@ -300,7 +300,7 @@ while True:
 受理判定は焼きなまし型で、悪化も温度 $T_{\mathrm{ils}}$ に応じて許容する。
 
 $$
-\Delta = \text{current\_score} - \text{ils\_score}
+\Delta = score_{\mathrm{current}} - score_{\mathrm{ILS}}
 $$
 
 $$
