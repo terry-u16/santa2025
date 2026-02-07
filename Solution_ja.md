@@ -308,11 +308,11 @@ $$
 \text{otherwise accept with probability } \exp\left(-\frac{\Delta}{T_{\mathrm{ils}}}\right)
 $$
 
-- `constant`: $T_{\mathrm{ils}}$ を一定に保つ。$\Delta_{\mathrm{reset}} = ils\_score - best\_score\ (>0)$ のとき、次式の確率で best へリセットする（$\Delta_{\mathrm{reset}} \le 0$ ならリセットしない）。
+- `constant`: $T_{\mathrm{ils}}$ を一定に保つ。$\Delta_{\mathrm{reset}} = score_{\mathrm{ILS}} - score_{\mathrm{best}}\ (>0)$ のとき、次式の確率で best へリセットする（$\Delta_{\mathrm{reset}} \le 0$ ならリセットしない）。
 
 $$
 p_{\mathrm{reset}}
-= \min\left(1,\ \text{reset\_prob}\cdot\left(\frac{\Delta_{\mathrm{reset}}}{T_{\mathrm{ils}}}\right)^2\right)
+= \min\left(1,\ prob_\text{reset}\cdot\left(\frac{\Delta_{\mathrm{reset}}}{T_{\mathrm{ils}}}\right)^2\right)
 $$
 
 - `cooling`: $S = cooling\_steps$ として、$T_{\mathrm{ils}}$ は周期ごとに
