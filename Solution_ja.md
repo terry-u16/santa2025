@@ -195,7 +195,7 @@ $$
 - 全候補をまとめてスコア順にソート
 - 似すぎる解を落としつつ上位 $K$ 個を残す
 
-擬似コード（ $K=beam\_width, D=beam\_depth, F=branch\_factor$ ）:
+擬似コード（ $K=width, D=depth, F=branch\_factor$ ）:
 
 ```text
 beam = dedup(sort(seed_nodes))[:K]
