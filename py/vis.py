@@ -4,6 +4,12 @@ import os
 import random
 from decimal import Decimal, getcontext
 
+import matplotlib
+
+# Use a non-interactive backend on headless environments.
+if os.environ.get("DISPLAY", "") == "":
+    matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -125,18 +131,36 @@ def initialize_trees(
 
 
 def plot_results(
-    side_length: Decimal, placed_trees: list[ChristmasTree], num_trees: int
+    side_length: Decimal,
+    placed_trees: list[ChristmasTree],
+    num_trees: int,
+    *,
+    out_path: str | None = None,
+    dpi: int = 200,
+    show: bool = True,
 ):
     fig, ax = plt.subplots(figsize=(6, 6))
     plot_single_case(ax, side_length, placed_trees)
     score = side_length * side_length / num_trees
 
     plt.title(f"{num_trees} Trees: {score:.8f} (side={side_length:.8f})")
-    plt.show()
+    if out_path is not None:
+        out_dir = os.path.dirname(out_path)
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+        fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
+    if show:
+        plt.show()
     plt.close(fig)
 
 
-def plot_results_all(df_submission: pd.DataFrame):
+def plot_results_all(
+    df_submission: pd.DataFrame,
+    *,
+    out_path: str | None = None,
+    dpi: int = 200,
+    show: bool = True,
+):
     rows, cols = 10, 20  # 縦10 x 横20
     fig, axes = plt.subplots(rows, cols, figsize=(cols * 3.0, rows * 3.0))
     axes = axes.flatten()
@@ -152,7 +176,13 @@ def plot_results_all(df_submission: pd.DataFrame):
         print(f"id: {id:03d} | {score:.8f} (side={side:.8f})")
 
     plt.tight_layout()
-    plt.show()
+    if out_path is not None:
+        out_dir = os.path.dirname(out_path)
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+        fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
+    if show:
+        plt.show()
     plt.close(fig)
 
 
@@ -223,18 +253,31 @@ if __name__ == "__main__":
         default="data/submission.csv",
         help="Path to the submission CSV file.",
     )
+    parser.add_argument(
+        "-o",
+        "--out",
+        type=str,
+        help="Output image file path (e.g., .png/.svg). If set, saves the figure instead of showing it.",
+    )
+    parser.add_argument(
+        "--dpi",
+        type=int,
+        default=200,
+        help="DPI for saved images (only used with --out).",
+    )
     args = parser.parse_args()
     id = args.id
     submission_path = args.submission
 
     df_submission = pd.read_csv(submission_path)
+    show = args.out is None
 
     if args.id is None:
-        plot_results_all(df_submission)
+        plot_results_all(df_submission, out_path=args.out, dpi=args.dpi, show=show)
     else:
         id = args.id
         trees, side = initialize_trees(df_submission, id)
         score = side * side / id
         print(f"Side for {id} trees: {side:.6f}")
         print(f"Score for {id} trees: {score:.6f}")
-        plot_results(side, trees, id)
+        plot_results(side, trees, id, out_path=args.out, dpi=args.dpi, show=show)
