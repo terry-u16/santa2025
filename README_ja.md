@@ -1,5 +1,12 @@
 # [2nd Place] Santa 2025 解法（日本語版）
 
+## リンク
+
+- コンテストページ: https://www.kaggle.com/competitions/santa-2025/overview
+- 順位表: https://www.kaggle.com/competitions/santa-2025/leaderboard
+- 解法: https://www.kaggle.com/competitions/santa-2025/writeups/2nd-place-simulated-annealing-iterated-local-sea
+
+
 ## TL;DR
 
 - 最終スコア : **68.800801749630**
